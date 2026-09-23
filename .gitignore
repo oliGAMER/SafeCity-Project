@@ -1,0 +1,69 @@
+# === Environment variables & secrets ===
+# Critical: holds your JWT secret key, MySQL credentials, OpenWeatherMap API key
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# === Django / Python (backend) ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+ENV/
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+static_root/
+media/
+*.log
+local_settings.py
+celerybeat-schedule
+celerybeat.pid
+
+# Django migrations are normally tracked in git — do NOT ignore them.
+
+# === Testing / coverage (backend) ===
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# === React / Vite (frontend) ===
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# === Testing (frontend - Vitest) ===
+coverage/
+
+# === Editor / IDE ===
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# === OS-specific ===
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+
+# === Build artifacts / misc ===
+*.tsbuildinfo
+.eslintcache
