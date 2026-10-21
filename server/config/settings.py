@@ -38,7 +38,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'cooling_points'
+    'cooling_points',
+    'core'
 ]
 
 MIDDLEWARE = [
