@@ -37,9 +37,11 @@ class CoolingCenter(models.Model):
                 "current_occupancy": "Occupancy cannot exceed capacity"
             })
 
+    # for string representation of the obj
     def __str__(self):
         return self.name
 
+    # Less than or equal to capacityv
     class Meta:
         constraints = [
             models.CheckConstraint(
