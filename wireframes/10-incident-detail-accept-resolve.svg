@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+<g id="10 Incident detail (accept / resolve)">
+  <rect x="0" y="0" width="1280" height="800" rx="8" fill="#FFFFFF" stroke="#333" stroke-width="2"/>
+  <rect x="1" y="1" width="1278" height="55" rx="7" fill="#F5F5F5" stroke="none" stroke-width="1"/>
+  <line x1="0" y1="56" x2="1280" y2="56" stroke="#9A9A9A" stroke-width="1"/>
+  <rect x="20" y="16" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="54" y="34" font-family="Inter, Arial, Helvetica, sans-serif" font-size="18" font-weight="800" fill="#222222" text-anchor="start">SafeCity</text>
+  <text x="1210" y="34" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="end">Omar Q. (Volunteer)</text>
+  <circle cx="1240" cy="28" r="15" fill="#EFEFEF" stroke="#9A9A9A" stroke-width="1"/>
+  <rect x="1" y="57" width="219" height="742" rx="0" fill="#FAFAFA" stroke="none" stroke-width="1"/>
+  <line x1="220" y1="56" x2="220" y2="800" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="28" y="103" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#222222" text-anchor="start">Dashboard</text>
+  <text x="28" y="147" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#222222" text-anchor="start">My centers</text>
+  <rect x="12" y="168" width="196" height="36" rx="6" fill="#DDDDDD" stroke="none" stroke-width="1"/>
+  <text x="28" y="191" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#222222" text-anchor="start">Incidents</text>
+  <text x="28" y="235" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#222222" text-anchor="start">Profile</text>
+  <text x="28" y="279" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#222222" text-anchor="start">Log out</text>
+  <text x="250" y="104" font-family="Inter, Arial, Helvetica, sans-serif" font-size="24" font-weight="800" fill="#222222" text-anchor="start">Incident #1042</text>
+  <rect x="462" y="86" width="48" height="22" rx="11" fill="#3A3A3A" stroke="#222222" stroke-width="1"/>
+  <text x="486.0" y="101" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF" text-anchor="middle">OPEN</text>
+  <rect x="250" y="130" width="560" height="400" rx="6" fill="#E4E4E4" stroke="#9A9A9A" stroke-width="1"/>
+  <line x1="250" y1="270.0" x2="810" y2="350.0" stroke="#FFFFFF" stroke-width="6"/>
+  <line x1="418.0" y1="130" x2="502.0" y2="530" stroke="#FFFFFF" stroke-width="6"/>
+  <line x1="642.0" y1="130" x2="597.2" y2="530" stroke="#FFFFFF" stroke-width="4"/>
+  <line x1="250" y1="450.0" x2="810" y2="430.0" stroke="#FFFFFF" stroke-width="4"/>
+  <text x="260" y="150" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="600" fill="#777777" text-anchor="start">MAP  (Leaflet + OpenStreetMap)</text>
+  <rect x="772" y="140" width="28" height="28" rx="4" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="786" y="159" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#222222" text-anchor="middle">+</text>
+  <rect x="772" y="170" width="28" height="28" rx="4" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="786" y="189" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#222222" text-anchor="middle">-</text>
+  <line x1="430" y1="300" x2="640" y2="400" stroke="#3A3A3A" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M430 300 L422 286 A10 10 0 1 1 438 286 Z" fill="#3A3A3A" stroke="#3A3A3A" stroke-width="1.5"/>
+  <circle cx="430" cy="280" r="3.5" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+  <rect x="442" y="266" width="53.599999999999994" height="20" rx="4" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="449" y="280" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="400" fill="#222222" text-anchor="start">Victim</text>
+  <path d="M640 400 L632 386 A10 10 0 1 1 648 386 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.5"/>
+  <circle cx="640" cy="380" r="3.5" fill="#3A3A3A" stroke="none" stroke-width="1"/>
+  <rect x="652" y="366" width="86.6" height="20" rx="4" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="659" y="380" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="400" fill="#222222" text-anchor="start">Your center</text>
+  <text x="250" y="556" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="600" fill="#222222" text-anchor="start">Distance 0.6 km</text>
+  <text x="250" y="576" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="400" fill="#777777" text-anchor="start" font-style="italic">Exact pin is visible only to dispatched centers and admins</text>
+  <rect x="840" y="130" width="410" height="200" rx="8" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="860" y="160" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#222222" text-anchor="start">Details</text>
+  <text x="860" y="190" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="start">Victim status</text>
+  <text x="990" y="190" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="600" fill="#222222" text-anchor="start">Unconscious</text>
+  <text x="860" y="222" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="start">Reported</text>
+  <text x="990" y="222" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#222222" text-anchor="start">2:14 pm (4 min ago)</text>
+  <text x="860" y="254" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="start">Reporter</text>
+  <text x="990" y="254" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#222222" text-anchor="start">Bystander (no account)</text>
+  <text x="860" y="286" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="start">Note</text>
+  <text x="990" y="286" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#222222" text-anchor="start">Collapsed near bus stop</text>
+  <rect x="840" y="350" width="410" height="170" rx="8" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="860" y="380" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#222222" text-anchor="start">Accept dispatch</text>
+  <circle cx="869" cy="410" r="9" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.5"/>
+  <circle cx="869" cy="410" r="4.5" fill="#3A3A3A" stroke="#3A3A3A" stroke-width="1"/>
+  <text x="888" y="415" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#222222" text-anchor="start">Send a team to the location</text>
+  <circle cx="869" cy="440" r="9" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.5"/>
+  <text x="888" y="445" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#222222" text-anchor="start">Receive the person at our center</text>
+  <rect x="860" y="464" width="170" height="40" rx="8" fill="#3A3A3A" stroke="#3A3A3A" stroke-width="1"/>
+  <text x="945.0" y="489.4" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#FFFFFF" text-anchor="middle">Accept</text>
+  <rect x="1044" y="464" width="120" height="40" rx="8" fill="#FFFFFF" stroke="#222" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="1104.0" y="489.04" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" fill="#222222" text-anchor="middle">Decline</text>
+  <rect x="840" y="540" width="410" height="200" rx="8" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1" stroke-dasharray="5 4"/>
+  <text x="860" y="570" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#222222" text-anchor="start">Resolve</text>
+  <text x="1230" y="570" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="400" fill="#777777" text-anchor="end" font-style="italic">after accepting</text>
+  <text x="860" y="598" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="600" fill="#222222" text-anchor="start">Outcome</text>
+  <rect x="860" y="604" width="370" height="40" rx="6" fill="#FFFFFF" stroke="#9A9A9A" stroke-width="1"/>
+  <text x="872" y="629.0" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="start">Safe - recovered on-site</text>
+  <text x="1212" y="629.0" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13" font-weight="400" fill="#777777" text-anchor="middle">v</text>
+  <rect x="860" y="676" width="370" height="44" rx="8" fill="#3A3A3A" stroke="#3A3A3A" stroke-width="1"/>
+  <text x="1045.0" y="703.4" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#FFFFFF" text-anchor="middle">Mark Resolved / Safe</text>
+</g>
+</svg>
