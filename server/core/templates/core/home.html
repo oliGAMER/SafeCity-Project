@@ -1,0 +1,21 @@
+{% extends 'core/base.html' %}
+{% block content %}
+    <h1>Welcome to SafeCity</h1>
+    <p>SafeCity is an innovative platform dedicated to enhancing urban safety and community well-being for labourers.</p>
+
+    {% if user.is_authenticated %}
+
+    <p>Welcome, {{ user.username }}!</p>
+
+    <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit">Logout</button>
+    </form>
+
+    {% else %}
+
+    <p>Welcome, Guest!</p>
+    <a href="{% url 'accounts:login' %}">Login</a>
+    
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "core/base.html" %}
+
+{% block content %}
+
+<h1>Pending Cooling Centers</h1>
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Address</th>
+            <th>Manager</th>
+            <th>Approval Status</th>
+            <th>Actions</th> 
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for center in pending_centers %}
+        <tr>
+            <td>{{ center.name }}</td>
+            <td>{{ center.address }}</td>
+            <td>{{ center.manager.username }}</td>
+            <td>{{ center.get_approval_status_display }}</td>
+            <td>
+                <form method="POST"
+                    action="{% url 'cooling_points:approve_cooling_center' center.id %}">
+                    {% csrf_token %}
+                    <button type="submit">Approve</button>
+                </form>
+
+                <form method="POST"
+                    action="{% url 'cooling_points:reject_cooling_center' center.id %}">
+                    {% csrf_token %}
+                    <button type="submit">Reject</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="5">No pending cooling centers.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}
