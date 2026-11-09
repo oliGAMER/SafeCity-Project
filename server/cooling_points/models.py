@@ -34,7 +34,7 @@ class CoolingCenter(models.Model):
         super().clean() # clean inherited stuff
         if self.current_occupancy > self.capacity:
             raise ValidationError({
-                "current_occupancy": "Occupancy cannot exceed capacity"
+                "capacity": "Capacity cannot be lower than current occupancy."
             })
 
     # for string representation of the obj

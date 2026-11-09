@@ -182,3 +182,179 @@ class CoolingCenterVerificationTests(TestCase):
 
         self.assertEqual(self.center.approval_status, "approved")
         self.assertEqual(self.center.status, "closed")
+
+class CoolingCenterManagementTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+
+        self.volunteer = User.objects.create_user(
+            username="volunteer1",
+            password="TestPass123!",
+            role="volunteer"
+        )
+
+        self.other_volunteer = User.objects.create_user(
+            username="volunteer2",
+            password="TestPass123!",
+            role="volunteer"
+        )
+
+        self.worker = User.objects.create_user(
+            username="worker1",
+            password="TestPass123!",
+            role="worker"
+        )
+
+        self.center = CoolingCenter.objects.create(
+            name="Saddar Cooling Center",
+            manager=self.volunteer,
+            address="Saddar, Karachi",
+            capacity=50,
+            current_occupancy=10,
+            latitude=24.8607,
+            longitude=67.0011,
+        )   
+
+    def test_volunteer_can_view_own_centers(self):
+        self.client.force_login(self.volunteer)
+
+        url = reverse("cooling_points:my_cooling_centers")
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(response, "Saddar Cooling Center")
+
+    def test_volunteer_cannot_view_other_centers(self):
+        self.others_center = CoolingCenter.objects.create(
+            name="Clifton Cooling Center",
+            manager=self.other_volunteer,
+            address="Clifton, Karachi",
+            capacity=20,
+            current_occupancy=15,
+            latitude=24.8607,
+            longitude=67.0011,
+        )
+
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, "Saddar Cooling Center")
+        self.assertNotContains(response, "Clifton Cooling Center")
+
+    def test_worker_cannot_view_my_centers(self):
+        self.client.force_login(self.worker)
+
+        url = reverse("cooling_points:my_cooling_centers")
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_volunteer_can_edit_own_center(self):
+        self.client.force_login(self.volunteer)
+
+        url = reverse(
+            "cooling_points:edit_cooling_center",
+            args=[self.center.id]
+        )
+
+        data = {
+            "name": "Updated Saddar Cooling Center",
+            "address": "Saddar, Karachi",
+            "latitude": "24.860700",
+            "longitude": "67.001100",
+            "capacity": 75,
+            "amenities": "Water, Shade",
+        }
+
+        response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.center.refresh_from_db()
+
+        self.assertEqual(
+            self.center.name,
+            "Updated Saddar Cooling Center"
+        )
+        self.assertEqual(self.center.capacity, 75)
+
+    def test_volunteer_cannot_edit_other_center(self):
+        self.client.force_login(self.other_volunteer)
+
+        url = reverse(
+            "cooling_points:edit_cooling_center",
+            args=[self.center.id]
+        )
+
+        data = {
+            "name": "Hacked Center Name",
+            "address": "Modified Address",
+            "latitude": "24.860700",
+            "longitude": "67.001100",
+            "capacity": 100,
+            "amenities": "Modified",
+        }
+
+        response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 404)
+
+        self.center.refresh_from_db()
+
+        self.assertEqual(
+            self.center.name,
+            "Saddar Cooling Center"
+        )
+        self.assertEqual(self.center.capacity, 50)
+
+    def test_volunteer_can_archive_own_center(self):
+        self.client.force_login(self.volunteer)
+
+        url = reverse(
+            "cooling_points:archive_cooling_center",
+            args=[self.center.id]
+        )
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.center.refresh_from_db()
+
+        self.assertTrue(self.center.is_archived)
+        self.assertTrue(
+            CoolingCenter.objects.filter(pk=self.center.id).exists()
+        )
+
+    def test_volunteer_cannot_archive_other_center(self):
+        self.client.force_login(self.other_volunteer)
+
+        url = reverse(
+            "cooling_points:archive_cooling_center",
+            args=[self.center.id]
+        )
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 404)
+
+        self.center.refresh_from_db()
+
+        self.assertFalse(self.center.is_archived)
+
+    def test_archive_requires_post(self):
+        self.client.force_login(self.volunteer)
+
+        url = reverse(
+            "cooling_points:archive_cooling_center",
+            args=[self.center.id]
+        )
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 405)
+
+        self.center.refresh_from_db()
+
+        self.assertFalse(self.center.is_archived)

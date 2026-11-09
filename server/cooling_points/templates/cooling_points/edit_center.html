@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}
+
+{% block content %}
+
+    <h1>Edit Cooling Center: {{ center.name }}</h1>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button type="submit">Save Changes</button>
+    </form>
+
+    <a href="{% url 'cooling_points:my_cooling_centers' %}">
+        Back to My Centers
+    </a>
+
+{% endblock %}

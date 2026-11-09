@@ -81,3 +81,53 @@ def reject_cooling_center(request, center_id):
     center.approval_status = "rejected"
     center.save(update_fields=["approval_status"])
     return redirect("cooling_points:pending_cooling_centers")
+
+@role_required("volunteer")
+def my_cooling_centers(request):
+    my_centers = CoolingCenter.objects.filter(
+        manager = request.user,
+        is_archived = False
+    ).order_by("id")
+
+    context = {
+        "my_centers":my_centers
+    }
+
+    return render(
+        request, 
+        "cooling_points/my_centers.html",
+        context
+    ) 
+
+
+@role_required("volunteer")
+def edit_cooling_center(request,center_id):
+    center = get_object_or_404(
+        CoolingCenter,
+        pk=center_id,
+        manager=request.user, 
+        is_archived=False
+    )
+
+    if request.method == "POST":
+        form = CoolingCenterRegistrationForm(request.POST, instance=center)
+        if form.is_valid():
+            form.save()
+            return redirect("cooling_points:my_cooling_centers")
+    else:
+        form = CoolingCenterRegistrationForm(instance=center)
+    return render(request , "cooling_points/edit_center.html",  {"form": form, "center": center})
+
+
+@role_required("volunteer")
+@require_POST
+def archive_cooling_center(request,center_id):
+    center = get_object_or_404(
+        CoolingCenter, 
+        pk = center_id,
+        manager=request.user,
+        is_archived=False
+    )
+    center.is_archived = True
+    center.save(update_fields=["is_archived"])
+    return redirect("cooling_points:my_cooling_centers")
