@@ -1,0 +1,30 @@
+{% extends 'core/base.html' %}
+
+{% block content %}
+  <h1>My Cooling Centers</h1>
+
+  {% if my_centers %}
+    <div class="center-list">
+      {% for center in my_centers %}
+        <div class="center-card">
+          <h2>{{ center.name }}</h2>
+          <p><strong>Address:</strong> {{ center.address }}</p>
+          <p><strong>Capacity:</strong> {{ center.capacity }}</p>
+          <p><strong>Approval Status:</strong> {{ center.get_approval_status_display }}</p>
+          <p><strong>Operational Status:</strong> {{ center.get_status_display }}</p>
+          <a href="{% url 'cooling_points:edit_cooling_center' center.id %}"> Edit Center </a>
+          <form
+                method="POST"
+                action="{% url 'cooling_points:archive_cooling_center' center.id %}"
+                onsubmit="return confirm('Are you sure you want to archive this cooling center?');"
+            >
+                {% csrf_token %}
+                <button type="submit">Archive Center</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>You currently have no active cooling centers assigned or submitted.</p>
+  {% endif %}
+{% endblock %}
