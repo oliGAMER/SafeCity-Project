@@ -1,10 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>SafeCity | Login</title>
-</head>
-<body>
+{% extends 'core/base.html' %}
+
+{% block title %}SafeCity | Login{% endblock %}
+
+{% block content %}
     <h1>Login to SafeCity</h1>
 
     <form method="POST">
@@ -14,5 +12,6 @@
 
         <button type="submit">Login</button>
     </form>
-</body>
-</html>
+
+    <p>New here? <a href="{% url 'accounts:register' %}">Register</a></p>
+{% endblock %}

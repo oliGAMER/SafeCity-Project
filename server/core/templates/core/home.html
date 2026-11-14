@@ -7,6 +7,20 @@
 
     <p>Welcome, {{ user.username }}!</p>
 
+    {% if user.role == "volunteer" %}
+    <ul>
+        <li><a href="{% url 'cooling_points:my_cooling_centers' %}">My cooling centers</a></li>
+        <li><a href="{% url 'cooling_points:register_cooling_center' %}">Register a cooling center</a></li>
+    </ul>
+    {% elif user.role == "admin" %}
+    <ul>
+        <li><a href="{% url 'cooling_points:pending_cooling_centers' %}">Pending cooling centers</a></li>
+        {% if user.is_staff %}
+        <li><a href="{% url 'admin:index' %}">Django admin</a></li>
+        {% endif %}
+    </ul>
+    {% endif %}
+
     <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button type="submit">Logout</button>
@@ -16,6 +30,7 @@
 
     <p>Welcome, Guest!</p>
     <a href="{% url 'accounts:login' %}">Login</a>
-    
+    <a href="{% url 'accounts:register' %}">Register</a>
+
     {% endif %}
 {% endblock %}

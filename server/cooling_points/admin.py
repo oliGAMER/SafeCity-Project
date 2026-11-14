@@ -1,3 +1,19 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import CoolingCenter
+
+
+@admin.register(CoolingCenter)
+class CoolingCenterAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "manager",
+        "address",
+        "approval_status",
+        "status",
+        "current_occupancy",
+        "capacity",
+        "is_archived",
+    )
+    list_filter = ("approval_status", "status", "is_archived")
+    search_fields = ("name", "address", "manager__username")

@@ -1,6 +1,6 @@
 from django.urls import path 
 from django.contrib.auth.views import LoginView, LogoutView
-from core.views import register
+from .views import register
 
 app_name = "accounts"
 

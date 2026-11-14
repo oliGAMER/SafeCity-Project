@@ -1,10 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Register Cooling Center</title>
-</head>
-<body>
+{% extends 'core/base.html' %}
+
+{% block title %}Register Cooling Center{% endblock %}
+
+{% block content %}
 
     <h1>Register a Cooling Center</h1>
 
@@ -34,5 +32,6 @@
         </button>
     </form>
 
-</body>
-</html>
+    <a href="{% url 'cooling_points:my_cooling_centers' %}">Back to My Centers</a>
+
+{% endblock %}
