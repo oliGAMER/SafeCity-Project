@@ -38,7 +38,7 @@ class CoolingCenterRegistrationTests(TestCase):
 
         response = self.client.post(self.url, self.valid_data)
 
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse("cooling_points:my_cooling_centers"))
         self.assertEqual(CoolingCenter.objects.count(), 1)
 
         center = CoolingCenter.objects.first()
@@ -54,6 +54,14 @@ class CoolingCenterRegistrationTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(CoolingCenter.objects.count(), 0)
+
+    def test_volunteer_sees_confirmation_after_registering(self):
+        self.client.force_login(self.volunteer)
+
+        response = self.client.post(self.url, self.valid_data, follow=True)
+
+        self.assertContains(response, "Cooling center submitted for approval.")
+        self.assertContains(response, "Saddar Cooling Center")
 
     def test_volunteer_cannot_set_approval_or_manager(self):
         self.client.force_login(self.volunteer)
@@ -182,6 +190,46 @@ class CoolingCenterVerificationTests(TestCase):
 
         self.assertEqual(self.center.approval_status, "approved")
         self.assertEqual(self.center.status, "closed")
+
+    def test_admin_sees_confirmation_after_approving(self):
+        self.client.force_login(self.admin_user)
+
+        response = self.client.post(
+            reverse("cooling_points:approve_cooling_center", args=[self.center.id]),
+            follow=True,
+        )
+
+        self.assertContains(response, "Test Cooling Center approved.")
+
+    def test_admin_can_reject_center(self):
+        self.client.force_login(self.admin_user)
+
+        url = reverse(
+            "cooling_points:reject_cooling_center",
+            args=[self.center.id]
+        )
+
+        response = self.client.post(url, follow=True)
+
+        self.assertRedirects(response, reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "Test Cooling Center rejected.")
+
+        self.center.refresh_from_db()
+
+        self.assertEqual(self.center.approval_status, "rejected")
+
+    def test_already_decided_center_cannot_be_approved_again(self):
+        self.center.approval_status = "rejected"
+        self.center.save(update_fields=["approval_status"])
+        self.client.force_login(self.admin_user)
+
+        response = self.client.post(
+            reverse("cooling_points:approve_cooling_center", args=[self.center.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.center.refresh_from_db()
+        self.assertEqual(self.center.approval_status, "rejected")
 
 class CoolingCenterManagementTests(TestCase):
     def setUp(self):

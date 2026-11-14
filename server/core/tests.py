@@ -52,3 +52,34 @@ class RoleAccessTests(TestCase):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.admin_url)
         self.assertEqual(response.status_code, 200)
+
+
+class HomePageLinkTests(TestCase):
+    """Every page a role can use is reachable from the home page."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.volunteer = User.objects.create_user(
+            username="home_volunteer", password="test-only-password", role="volunteer"
+        )
+        cls.admin_user = User.objects.create_user(
+            username="home_admin", password="test-only-password", role="admin"
+        )
+
+    def test_guest_sees_login_and_register(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, reverse("accounts:login"))
+        self.assertContains(response, reverse("accounts:register"))
+
+    def test_volunteer_sees_center_pages(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, reverse("cooling_points:register_cooling_center"))
+        self.assertNotContains(response, reverse("cooling_points:pending_cooling_centers"))
+
+    def test_admin_sees_pending_centers(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, reverse("cooling_points:pending_cooling_centers"))
+        self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))

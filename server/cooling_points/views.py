@@ -28,7 +28,7 @@ def register_cooling_center(request):
                 "Cooling center submitted for approval."
             )
 
-            return redirect("/")
+            return redirect("cooling_points:my_cooling_centers")
 
     else:
         form = CoolingCenterRegistrationForm()
@@ -67,6 +67,7 @@ def approve_cooling_center(request, center_id):
     )
     center.approval_status="approved"
     center.save(update_fields=["approval_status"])
+    messages.success(request, f"{center.name} approved.")
     return redirect("cooling_points:pending_cooling_centers")
 
 @role_required("admin")
@@ -80,6 +81,7 @@ def reject_cooling_center(request, center_id):
     )
     center.approval_status = "rejected"
     center.save(update_fields=["approval_status"])
+    messages.success(request, f"{center.name} rejected.")
     return redirect("cooling_points:pending_cooling_centers")
 
 @role_required("volunteer")
@@ -113,6 +115,7 @@ def edit_cooling_center(request,center_id):
         form = CoolingCenterRegistrationForm(request.POST, instance=center)
         if form.is_valid():
             form.save()
+            messages.success(request, "Changes saved.")
             return redirect("cooling_points:my_cooling_centers")
     else:
         form = CoolingCenterRegistrationForm(instance=center)
@@ -130,4 +133,5 @@ def archive_cooling_center(request,center_id):
     )
     center.is_archived = True
     center.save(update_fields=["is_archived"])
+    messages.success(request, f"{center.name} archived.")
     return redirect("cooling_points:my_cooling_centers")

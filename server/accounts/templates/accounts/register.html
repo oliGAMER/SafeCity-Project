@@ -1,5 +1,7 @@
 {% extends 'core/base.html' %}
 
+{% block title %}SafeCity | Register{% endblock %}
+
 {% block content %}
 <div class="container">
     <h1>Register for SafeCity</h1>
@@ -8,5 +10,6 @@
         {{ form.as_p }}
         <button type="submit">Register</button>
     </form>
+    <p>Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
 </div>
 {% endblock %}
