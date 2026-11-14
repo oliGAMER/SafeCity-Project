@@ -32,3 +32,33 @@ class SuperuserRoleTests(TestCase):
         user = User.objects.create_user(username="test_plain", password="TestPass123!")
 
         self.assertEqual(user.role, "worker")
+
+
+class AdminSiteTests(TestCase):
+
+    def setUp(self):
+        self.superuser = User.objects.create_superuser(
+            username="site_admin",
+            email="site_admin@example.com",
+            password="TestPass123!",
+        )
+        self.client.force_login(self.superuser)
+
+    def test_admin_pages_load_for_users_and_centers(self):
+        urls = [
+            reverse("admin:accounts_user_changelist"),
+            reverse("admin:accounts_user_add"),
+            reverse("admin:accounts_user_change", args=[self.superuser.pk]),
+            reverse("admin:cooling_points_coolingcenter_changelist"),
+            reverse("admin:cooling_points_coolingcenter_add"),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_user_change_page_shows_role(self):
+        response = self.client.get(
+            reverse("admin:accounts_user_change", args=[self.superuser.pk])
+        )
+
+        self.assertContains(response, 'name="role"')
