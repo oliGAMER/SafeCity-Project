@@ -1,4 +1,11 @@
+import re
+from datetime import datetime, timedelta
+from unittest import mock
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
@@ -501,3 +508,110 @@ class ProfileTests(TestCase):
         response = self.client.get(self.url)
 
         self.assertContains(response, f'class="nav-link active" href="{self.url}" aria-current="page"')
+
+
+class ChangePasswordTests(TestCase):
+
+    def setUp(self):
+        self.url = reverse("accounts:password_change")
+        self.user = User.objects.create_user(
+            username="ali@example.com", email="ali@example.com", password="OldPass-2026!"
+        )
+        self.client.force_login(self.user)
+        self.new = {"new_password1": "NewPass-2026!", "new_password2": "NewPass-2026!"}
+
+    def test_you_must_be_logged_in(self):
+        self.client.logout()
+
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f"{reverse('accounts:login')}?next={self.url}")
+
+    def test_profile_links_here(self):
+        self.assertContains(self.client.get(reverse("accounts:profile")), f'href="{self.url}"')
+
+    def test_current_password_is_required(self):
+        response = self.client.post(self.url, {"old_password": "wrong", **self.new})
+
+        self.assertContains(response, "Your old password was entered incorrectly.")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("OldPass-2026!"))
+
+    def test_password_is_changed_and_you_stay_logged_in(self):
+        response = self.client.post(self.url, {"old_password": "OldPass-2026!", **self.new}, follow=True)
+
+        self.assertRedirects(response, reverse("accounts:profile"))
+        self.assertContains(response, "Password changed.")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewPass-2026!"))
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_changing_password_cancels_old_reset_links(self):
+        token = default_token_generator.make_token(self.user)
+
+        self.client.post(self.url, {"old_password": "OldPass-2026!", **self.new})
+
+        self.user.refresh_from_db()
+        self.assertFalse(default_token_generator.check_token(self.user, token))
+
+
+class ForgotPasswordTests(TestCase):
+
+    def setUp(self):
+        self.url = reverse("accounts:password_reset")
+        self.user = User.objects.create_user(
+            username="ali@example.com", email="ali@example.com", first_name="Ali", password="OldPass-2026!"
+        )
+        self.new = {"new_password1": "NewPass-2026!", "new_password2": "NewPass-2026!"}
+
+    def ask_for_link(self):
+        self.client.post(self.url, {"email": "Ali@Example.com"})
+        self.assertEqual(len(mail.outbox), 1)
+        return re.search(r"https?://\S+", mail.outbox[0].body).group(0)
+
+    def use_link(self, link):
+        page = self.client.get(link, follow=True)  # Django moves the token out of the URL first
+        set_password_url = page.redirect_chain[-1][0]
+        return self.client.post(set_password_url, self.new, follow=True)
+
+    def test_login_page_links_here(self):
+        self.assertContains(self.client.get(reverse("accounts:login")), f'href="{self.url}"')
+
+    def test_reset_email_is_sent_with_a_link(self):
+        link = self.ask_for_link()
+
+        self.assertEqual(mail.outbox[0].subject, "Reset your SafeCity password")
+        self.assertEqual(mail.outbox[0].to, ["ali@example.com"])
+        self.assertIn("/accounts/password/reset/", link)
+
+    def test_unknown_email_gets_the_same_page_and_no_email(self):
+        response = self.client.post(self.url, {"email": "nobody@example.com"})
+
+        self.assertRedirects(response, reverse("accounts:password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_link_sets_a_new_password(self):
+        response = self.use_link(self.ask_for_link())
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertContains(response, "Password reset. Log in with your new password.")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewPass-2026!"))
+
+    def test_link_works_only_once(self):
+        link = self.ask_for_link()
+        self.use_link(link)
+
+        response = self.client.get(link, follow=True)
+
+        self.assertContains(response, "This link doesn't work")
+
+    def test_link_expires_after_30_minutes(self):
+        self.assertEqual(settings.PASSWORD_RESET_TIMEOUT, 30 * 60)
+        link = self.ask_for_link()
+
+        in_31_minutes = datetime.now() + timedelta(minutes=31)
+        with mock.patch.object(PasswordResetTokenGenerator, "_now", return_value=in_31_minutes):
+            response = self.client.get(link, follow=True)
+
+        self.assertContains(response, "This link doesn't work")

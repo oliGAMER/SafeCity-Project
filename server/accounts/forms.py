@@ -1,6 +1,12 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -194,3 +200,30 @@ class LoginForm(BootstrapFormMixin, AuthenticationForm):
         super().__init__(*args, **kwargs)
         self.fields["username"].label = "Email or phone number"
         self.fields["username"].widget.attrs["placeholder"] = "name@example.com or 03xx xxxxxxx"
+
+
+# US-1.3: Django's own password forms, styled with Bootstrap and relabelled.
+
+class ChangePasswordForm(BootstrapFormMixin, PasswordChangeForm):
+    """Change password while logged in. Django checks the current password first."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Current password"
+        self.fields["new_password2"].label = "Confirm new password"
+
+
+class ForgotPasswordForm(BootstrapFormMixin, PasswordResetForm):
+    """Ask for a reset link by email. Django sends it only if an account has that email."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].widget.attrs["placeholder"] = "name@example.com"
+
+
+class NewPasswordForm(BootstrapFormMixin, SetPasswordForm):
+    """Choose a new password after opening a reset link."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password2"].label = "Confirm new password"

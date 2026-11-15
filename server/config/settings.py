@@ -143,6 +143,22 @@ USE_TZ = True
 
 LOGIN_REDIRECT_URL = "/"
 
+# Password reset links (US-1.3) work once and expire after 30 minutes.
+PASSWORD_RESET_TIMEOUT = 30 * 60
+
+# Email. With no EMAIL_HOST set, emails are printed in the runserver terminal
+# instead of being sent, so reset links still work locally.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "SafeCity <no-reply@safecity.local>"
+
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
