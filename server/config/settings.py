@@ -167,3 +167,6 @@ if env_bool("DJANGO_HTTPS", False):
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = "accounts.User"
+
+# Log in with an email or phone number (see accounts/backends.py).
+AUTHENTICATION_BACKENDS = ["accounts.backends.EmailOrPhoneBackend"]

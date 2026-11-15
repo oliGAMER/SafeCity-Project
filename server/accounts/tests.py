@@ -2,6 +2,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from .models import Organization
+from .phone import normalize_phone
+
 User = get_user_model()
 
 
@@ -39,10 +42,9 @@ class RegistrationTests(TestCase):
     def setUp(self):
         self.url = reverse("accounts:register")
         self.valid_data = {
-            "username": "new_worker",
-            "email": "new_worker@example.com",
-            "phone": "03001234567",
-            "work_area": "Saddar",
+            "full_name": "Muhammad Ali Raza",
+            "email": "Ali.Raza@Example.com",
+            "phone": "0300 1234567",
             "role": "worker",
             "password1": "Str0ng-Test-Pass!",
             "password2": "Str0ng-Test-Pass!",
@@ -54,21 +56,110 @@ class RegistrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("accounts:login"))
 
+    def test_form_has_the_card_fields(self):
+        response = self.client.get(self.url)
+
+        for name in ("full_name", "email", "phone", "password1", "password2", "organization_name"):
+            self.assertContains(response, f'name="{name}"')
+        self.assertNotContains(response, 'name="username"')
+        self.assertContains(response, 'type="radio"', count=2)
+        self.assertContains(response, "Outdoor worker")
+        self.assertContains(response, "Cooling center volunteer")
+
     def test_worker_can_register_and_is_told_to_log_in(self):
         response = self.client.post(self.url, self.valid_data, follow=True)
 
         self.assertRedirects(response, reverse("accounts:login"))
         self.assertContains(response, "Account created. Log in to continue.")
-        user = User.objects.get(username="new_worker")
+        user = User.objects.get(email="ali.raza@example.com")
+        self.assertEqual(user.username, "ali.raza@example.com")
+        self.assertEqual(user.get_full_name(), "Muhammad Ali Raza")
+        self.assertEqual(user.phone, "03001234567")
         self.assertEqual(user.role, "worker")
-        self.assertEqual(user.work_area, "Saddar")
+        self.assertIsNone(user.organization)
 
-    def test_volunteer_can_register(self):
-        data = {**self.valid_data, "username": "new_volunteer", "role": "volunteer"}
+    def test_can_sign_up_with_only_a_phone(self):
+        data = {**self.valid_data, "email": ""}
 
         self.client.post(self.url, data)
 
-        self.assertEqual(User.objects.get(username="new_volunteer").role, "volunteer")
+        user = User.objects.get()
+        self.assertEqual(user.username, "03001234567")
+        self.assertEqual(user.email, "")
+
+    def test_can_sign_up_with_only_an_email(self):
+        data = {**self.valid_data, "phone": ""}
+
+        self.client.post(self.url, data)
+
+        user = User.objects.get()
+        self.assertEqual(user.username, "ali.raza@example.com")
+        self.assertEqual(user.phone, "")
+
+    def test_phone_or_email_is_required(self):
+        data = {**self.valid_data, "email": "", "phone": ""}
+
+        response = self.client.post(self.url, data)
+
+        self.assertContains(response, "Give a phone number or an email so you can log in.")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_same_phone_cannot_register_twice(self):
+        self.client.post(self.url, self.valid_data)
+        data = {**self.valid_data, "email": "someone.else@example.com", "phone": "+92 300 1234567"}
+
+        response = self.client.post(self.url, data)
+
+        self.assertContains(response, "An account with this phone number already exists.")
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_volunteer_must_name_their_organization(self):
+        data = {**self.valid_data, "role": "volunteer", "organization_name": ""}
+
+        response = self.client.post(self.url, data)
+
+        self.assertContains(response, "Enter the name of the organization that runs your center.")
+        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(Organization.objects.count(), 0)
+
+    def test_volunteer_organization_starts_pending(self):
+        data = {**self.valid_data, "role": "volunteer", "organization_name": "Edhi Foundation"}
+
+        response = self.client.post(self.url, data, follow=True)
+
+        user = User.objects.get()
+        self.assertEqual(user.organization.name, "Edhi Foundation")
+        self.assertEqual(user.organization.verification_status, "pending")
+        self.assertEqual(user.organization.contact_info, "03001234567")
+        self.assertContains(response, "Edhi Foundation is pending verification")
+
+    def test_each_volunteer_gets_their_own_organization(self):
+        first = {**self.valid_data, "role": "volunteer", "organization_name": "Edhi Foundation"}
+        second = {
+            **first,
+            "email": "second@example.com",
+            "phone": "03111234567",
+        }
+
+        self.client.post(self.url, first)
+        self.client.post(self.url, second)
+
+        self.assertEqual(Organization.objects.filter(name="Edhi Foundation").count(), 2)
+
+    def test_worker_does_not_get_an_organization(self):
+        data = {**self.valid_data, "organization_name": "Edhi Foundation"}
+
+        self.client.post(self.url, data)
+
+        self.assertIsNone(User.objects.get().organization)
+        self.assertEqual(Organization.objects.count(), 0)
+
+    def test_volunteer_can_register(self):
+        data = {**self.valid_data, "role": "volunteer", "organization_name": "Edhi Foundation"}
+
+        self.client.post(self.url, data)
+
+        self.assertEqual(User.objects.get(email="ali.raza@example.com").role, "volunteer")
 
     def test_nobody_can_self_register_as_admin(self):
         data = {**self.valid_data, "role": "admin"}
@@ -76,7 +167,49 @@ class RegistrationTests(TestCase):
         response = self.client.post(self.url, data)
 
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(User.objects.filter(username="new_worker").exists())
+        self.assertFalse(User.objects.filter(email="ali.raza@example.com").exists())
+
+    def test_name_is_required(self):
+        data = {**self.valid_data, "full_name": ""}
+
+        response = self.client.post(self.url, data)
+
+        self.assertEqual(set(response.context["form"].errors), {"full_name"})
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_same_email_cannot_register_twice(self):
+        self.client.post(self.url, self.valid_data)
+        data = {**self.valid_data, "email": "ALI.RAZA@example.com"}
+
+        response = self.client.post(self.url, data)
+
+        self.assertContains(response, "An account with this email already exists.")
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_phone_must_be_a_pakistani_mobile(self):
+        data = {**self.valid_data, "phone": "12345"}
+
+        response = self.client.post(self.url, data)
+
+        self.assertContains(response, "Enter a Pakistani mobile number")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_phone_with_country_code_is_stored_as_03(self):
+        data = {**self.valid_data, "phone": "+92 300-1234567"}
+
+        self.client.post(self.url, data)
+
+        self.assertEqual(User.objects.get().phone, "03001234567")
+
+    def test_new_user_can_log_in_with_their_email(self):
+        self.client.post(self.url, self.valid_data)
+
+        response = self.client.post(
+            reverse("accounts:login"),
+            {"username": "Ali.Raza@Example.com", "password": "Str0ng-Test-Pass!"},
+        )
+
+        self.assertRedirects(response, reverse("home"))
 
 
 class LoginLogoutTests(TestCase):
@@ -134,6 +267,8 @@ class AdminSiteTests(TestCase):
             reverse("admin:accounts_user_change", args=[self.superuser.pk]),
             reverse("admin:cooling_points_coolingcenter_changelist"),
             reverse("admin:cooling_points_coolingcenter_add"),
+            reverse("admin:accounts_organization_changelist"),
+            reverse("admin:accounts_organization_add"),
         ]
         for url in urls:
             with self.subTest(url=url):
@@ -145,3 +280,109 @@ class AdminSiteTests(TestCase):
         )
 
         self.assertContains(response, 'name="role"')
+
+
+class PhoneNumberTests(TestCase):
+
+    def test_common_ways_of_writing_a_number_are_accepted(self):
+        for typed in ("03001234567", "0300 1234567", "0300-1234567", "+92 300 1234567", "923001234567", "00923001234567"):
+            with self.subTest(typed=typed):
+                self.assertEqual(normalize_phone(typed), "03001234567")
+
+    def test_non_mobile_numbers_are_rejected(self):
+        for typed in ("", "12345", "021 1234567", "0300123456", "04001234567", "ali@example.com"):
+            with self.subTest(typed=typed):
+                self.assertIsNone(normalize_phone(typed))
+
+
+class EmailOrPhoneLoginTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="ali.raza@example.com",
+            email="ali.raza@example.com",
+            phone="03001234567",
+            password="TestPass123!",
+        )
+        self.url = reverse("accounts:login")
+
+    def log_in_as(self, login, password="TestPass123!"):
+        return self.client.post(self.url, {"username": login, "password": password})
+
+    def test_login_page_asks_for_email_or_phone(self):
+        self.assertContains(self.client.get(self.url), "Email or phone number")
+
+    def test_log_in_with_phone_written_any_way(self):
+        for login in ("03001234567", "0300 1234567", "+92 300 1234567"):
+            with self.subTest(login=login):
+                self.client.logout()
+                self.assertRedirects(self.log_in_as(login), reverse("home"))
+
+    def test_log_in_with_email_in_any_case(self):
+        self.assertRedirects(self.log_in_as("Ali.Raza@Example.COM"), reverse("home"))
+
+    def test_wrong_password_shows_a_clear_message(self):
+        response = self.log_in_as("03001234567", password="wrong-password")
+
+        self.assertContains(response, "That email or phone number and password don&#x27;t match.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_inactive_account_cannot_log_in(self):
+        self.user.is_active = False
+        self.user.save()
+
+        self.log_in_as("03001234567")
+
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_django_admin_login_still_takes_a_username(self):
+        User.objects.create_superuser(username="site_admin", password="TestPass123!")
+
+        response = self.client.post(
+            reverse("admin:login"),
+            {"username": "site_admin", "password": "TestPass123!", "next": reverse("admin:index")},
+        )
+
+        self.assertRedirects(response, reverse("admin:index"))
+
+
+class OrganizationTests(TestCase):
+
+    def setUp(self):
+        self.organization = Organization.objects.create(name="Edhi Foundation")
+        self.volunteer = User.objects.create_user(
+            username="vol@example.com",
+            password="TestPass123!",
+            role="volunteer",
+            organization=self.organization,
+        )
+
+    def test_organization_lists_its_members(self):
+        self.assertEqual(list(self.organization.members.all()), [self.volunteer])
+
+    def test_volunteer_sees_pending_notice_on_home(self):
+        self.client.force_login(self.volunteer)
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "is pending verification")
+
+    def test_notice_goes_away_once_verified(self):
+        self.organization.verification_status = "verified"
+        self.organization.save()
+        self.client.force_login(self.volunteer)
+
+        response = self.client.get(reverse("home"))
+
+        self.assertNotContains(response, "pending verification")
+        self.assertNotContains(response, "was not verified")
+
+    def test_admin_can_open_an_organization_with_its_members(self):
+        admin_user = User.objects.create_superuser(username="site_admin", password="TestPass123!")
+        self.client.force_login(admin_user)
+
+        response = self.client.get(
+            reverse("admin:accounts_organization_change", args=[self.organization.pk])
+        )
+
+        self.assertContains(response, "vol@example.com")
