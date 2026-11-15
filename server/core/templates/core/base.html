@@ -32,10 +32,11 @@
 
         <div class="sc-topbar-end">
             {% if user.is_authenticated %}
-            <span class="sc-user">
+            <a class="sc-user" href="{% url 'accounts:profile' %}">
                 <span class="d-none d-md-inline">{{ display_name }} <span class="text-body-secondary">({{ user.get_role_display }})</span></span>
+                <span class="visually-hidden d-md-none">My profile</span>
                 <span class="sc-avatar" aria-hidden="true">{{ display_name|first|upper }}</span>
-            </span>
+            </a>
             {% else %}
             <a class="btn btn-sm btn-outline-dark" href="{% url 'accounts:login' %}">Log in</a>
             <a class="btn btn-sm btn-primary d-none d-sm-inline-block" href="{% url 'accounts:register' %}">Create account</a>

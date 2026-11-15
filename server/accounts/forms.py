@@ -111,9 +111,7 @@ class CustomUserCreationForm(BootstrapFormMixin, UserCreationForm):
         user = super().save(commit=False)
         email, phone = self.cleaned_data["email"], self.cleaned_data["phone"]
         user.username = email or phone
-        # "Muhammad Ali Raza" -> first_name "Muhammad", last_name "Ali Raza";
-        # user.get_full_name() joins them back together.
-        user.first_name, _, user.last_name = self.cleaned_data["full_name"].strip().partition(" ")
+        user.set_full_name(self.cleaned_data["full_name"])
         if user.role == User.RoleChoices.VOLUNTEER:
             # A new organization each time, starting as pending. Volunteers can't join
             # an existing one by typing its name; an admin adds them in Django admin.
@@ -121,6 +119,64 @@ class CustomUserCreationForm(BootstrapFormMixin, UserCreationForm):
                 name=self.cleaned_data["organization_name"],
                 contact_info=phone or email,
             )
+        if commit:
+            user.save()
+        return user
+
+
+class ProfileForm(BootstrapFormMixin, forms.ModelForm):
+    """My profile (US-1.4): edit your own name, phone number and work area.
+
+    Email and role are not in the form, so a user can't change them here.
+    """
+
+    full_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+    )
+    phone = forms.CharField(
+        required=False,
+        label="Phone number",
+        widget=forms.TextInput(
+            attrs={"placeholder": "03xx xxxxxxx", "autocomplete": "tel", "inputmode": "tel"}
+        ),
+    )
+
+    class Meta:
+        model = User
+        fields = ("phone", "work_area")
+        widgets = {"work_area": forms.TextInput(attrs={"placeholder": "e.g. Saddar"})}
+        help_texts = {"work_area": "The part of Karachi where you usually work."}
+
+    field_order = ["full_name", "phone", "work_area"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["full_name"].initial = self.instance.get_full_name()
+        # Remember the number before the form changes it (see save()).
+        self.phone_before = self.instance.phone
+        # Without an email, the phone number is the only way this person can log in.
+        if not self.instance.email:
+            self.fields["phone"].required = True
+
+    def clean_phone(self):
+        if not self.cleaned_data["phone"].strip():
+            return ""
+        phone = normalize_phone(self.cleaned_data["phone"])
+        if phone is None:
+            raise ValidationError("Enter a Pakistani mobile number, like 0300 1234567.")
+        taken = User.objects.filter(Q(phone=phone) | Q(username=phone)).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise ValidationError("Another account already uses this phone number.")
+        return phone
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_full_name(self.cleaned_data["full_name"])
+        # People who signed up with only a phone have that number as their username;
+        # keep it in step so the old number is freed up.
+        if self.phone_before and user.username == self.phone_before:
+            user.username = user.phone
         if commit:
             user.save()
         return user

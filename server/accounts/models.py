@@ -59,3 +59,10 @@ class User(AbstractUser):
     )
 
     objects = SafeCityUserManager()
+
+    def set_full_name(self, full_name):
+        """Store "Muhammad Ali Raza" as first_name "Muhammad", last_name "Ali Raza".
+
+        Django's get_full_name() joins them back together.
+        """
+        self.first_name, _, self.last_name = full_name.strip().partition(" ")

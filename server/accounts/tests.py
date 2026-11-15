@@ -386,3 +386,118 @@ class OrganizationTests(TestCase):
         )
 
         self.assertContains(response, "vol@example.com")
+
+
+class ProfileTests(TestCase):
+
+    def setUp(self):
+        self.url = reverse("accounts:profile")
+        self.user = User.objects.create_user(
+            username="ali.raza@example.com",
+            email="ali.raza@example.com",
+            first_name="Ali",
+            last_name="Raza",
+            phone="03001234567",
+            work_area="Saddar",
+            password="TestPass123!",
+        )
+        self.client.force_login(self.user)
+        self.valid_data = {"full_name": "Ali Raza", "phone": "0300 1234567", "work_area": "Saddar"}
+
+    def test_you_must_be_logged_in(self):
+        self.client.logout()
+
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f"{reverse('accounts:login')}?next={self.url}")
+
+    def test_page_shows_current_details_and_read_only_email(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'value="Ali Raza"')
+        self.assertContains(response, 'value="03001234567"')
+        self.assertContains(response, 'value="Saddar"')
+        self.assertContains(response, 'value="ali.raza@example.com"')
+        self.assertContains(response, "readonly")
+
+    def test_changes_are_saved_and_shown_immediately(self):
+        data = {"full_name": "Ali Hassan Raza", "phone": "+92 321 7654321", "work_area": "Korangi"}
+
+        response = self.client.post(self.url, data, follow=True)
+
+        self.assertRedirects(response, self.url)
+        self.assertContains(response, "Profile saved.")
+        self.assertContains(response, 'Ali Hassan Raza <span class="text-body-secondary">(Worker)</span>')  # top bar
+        self.assertContains(response, "<h1>Ali Hassan Raza</h1>")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.get_full_name(), "Ali Hassan Raza")
+        self.assertEqual(self.user.phone, "03217654321")
+        self.assertEqual(self.user.work_area, "Korangi")
+
+    def test_email_and_role_cannot_be_changed_here(self):
+        data = {**self.valid_data, "email": "new@example.com", "role": "admin"}
+
+        self.client.post(self.url, data)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "ali.raza@example.com")
+        self.assertEqual(self.user.role, "worker")
+
+    def test_name_is_required(self):
+        response = self.client.post(self.url, {**self.valid_data, "full_name": ""})
+
+        self.assertEqual(set(response.context["form"].errors), {"full_name"})
+
+    def test_phone_must_be_a_pakistani_mobile(self):
+        response = self.client.post(self.url, {**self.valid_data, "phone": "12345"})
+
+        self.assertContains(response, "Enter a Pakistani mobile number")
+
+    def test_phone_of_another_account_is_rejected(self):
+        User.objects.create_user(username="other", phone="03111234567", password="TestPass123!")
+
+        response = self.client.post(self.url, {**self.valid_data, "phone": "0311 1234567"})
+
+        self.assertContains(response, "Another account already uses this phone number.")
+
+    def test_user_with_email_can_remove_their_phone(self):
+        self.client.post(self.url, {**self.valid_data, "phone": ""})
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.phone, "")
+
+    def test_phone_only_user_must_keep_a_phone(self):
+        phone_user = User.objects.create_user(
+            username="03119876543", phone="03119876543", password="TestPass123!"
+        )
+        self.client.force_login(phone_user)
+
+        response = self.client.post(self.url, {"full_name": "Sara Khan", "phone": ""})
+
+        self.assertEqual(set(response.context["form"].errors), {"phone"})
+
+    def test_phone_only_user_logs_in_with_their_new_number(self):
+        phone_user = User.objects.create_user(
+            username="03119876543", phone="03119876543", password="TestPass123!"
+        )
+        self.client.force_login(phone_user)
+
+        self.client.post(self.url, {"full_name": "Sara Khan", "phone": "0333 5550000"})
+        self.client.logout()
+
+        phone_user.refresh_from_db()
+        self.assertEqual(phone_user.username, "03335550000")
+        response = self.client.post(
+            reverse("accounts:login"), {"username": "0333 5550000", "password": "TestPass123!"}
+        )
+        self.assertRedirects(response, reverse("home"))
+
+    def test_profile_is_linked_from_sidebar_and_top_bar(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, f'href="{self.url}"', count=2)
+
+    def test_profile_link_is_marked_current_on_its_page(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, f'class="nav-link active" href="{self.url}" aria-current="page"')
