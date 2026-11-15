@@ -1,47 +1,65 @@
 {% extends "core/base.html" %}
 
+{% block title %}Pending centers{% endblock %}
+
 {% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Center verification</h1>
+            <p>Centers volunteers submitted. Workers only see a center after you approve it.</p>
+        </div>
+    </div>
 
-<h1>Pending Cooling Centers</h1>
-
-<table>
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Address</th>
-            <th>Manager</th>
-            <th>Approval Status</th>
-            <th>Actions</th> 
-        </tr>
-    </thead>
-
-    <tbody>
-        {% for center in pending_centers %}
-        <tr>
-            <td>{{ center.name }}</td>
-            <td>{{ center.address }}</td>
-            <td>{{ center.manager.username }}</td>
-            <td>{{ center.get_approval_status_display }}</td>
-            <td>
-                <form method="POST"
-                    action="{% url 'cooling_points:approve_cooling_center' center.id %}">
-                    {% csrf_token %}
-                    <button type="submit">Approve</button>
-                </form>
-
-                <form method="POST"
-                    action="{% url 'cooling_points:reject_cooling_center' center.id %}">
-                    {% csrf_token %}
-                    <button type="submit">Reject</button>
-                </form>
-            </td>
-        </tr>
-        {% empty %}
-        <tr>
-            <td colspan="5">No pending cooling centers.</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
+    <div class="sc-panel">
+    {% if pending_centers %}
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Center</th>
+                        <th scope="col">Submitted by</th>
+                        <th scope="col">Capacity</th>
+                        <th scope="col">Amenities</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for center in pending_centers %}
+                    <tr>
+                        <td>
+                            <strong>{{ center.name }}</strong>
+                            <span class="sc-cell-sub">{{ center.address }}</span>
+                        </td>
+                        <td>{{ center.manager.get_full_name|default:center.manager.username }}</td>
+                        <td class="sc-num">{{ center.capacity }}</td>
+                        <td>{{ center.amenities|default:"—" }}</td>
+                        <td>
+                            <div class="sc-actions justify-content-end">
+                                <form method="post" action="{% url 'cooling_points:approve_cooling_center' center.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        Approve<span class="visually-hidden"> {{ center.name }}</span>
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'cooling_points:reject_cooling_center' center.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        Reject<span class="visually-hidden"> {{ center.name }}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="sc-empty">
+            <i class="bi bi-patch-check" aria-hidden="true"></i>
+            <h2>Nothing to review</h2>
+            <p>New centers from volunteers will show up here.</p>
+        </div>
+    {% endif %}
+    </div>
 {% endblock %}

@@ -1,19 +1,36 @@
 {% extends "core/base.html" %}
 
+{% block title %}Edit {{ center.name }}{% endblock %}
+{% block page_class %}sc-page sc-page-narrow{% endblock %}
+
 {% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Edit {{ center.name }}</h1>
+            <p class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
+                <span class="sc-badge sc-badge--{{ center.status }}">{{ center.get_status_display }}</span>
+            </p>
+        </div>
+    </div>
 
-    <h1>Edit Cooling Center: {{ center.name }}</h1>
+    <div class="sc-panel">
+        <form method="post" class="sc-panel-body" novalidate>
+            {% csrf_token %}
+            {% include "cooling_points/partials/center_fields.html" %}
+            <div class="sc-form-actions">
+                <button type="submit" class="btn btn-primary">Save changes</button>
+                <a class="btn btn-outline-dark" href="{% url 'cooling_points:my_cooling_centers' %}">Cancel</a>
+                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push">
+                    <i class="bi bi-archive" aria-hidden="true"></i>Archive center
+                </button>
+            </div>
+        </form>
+    </div>
+    <p class="form-text mt-2 text-sm-end">Archived centers are hidden from workers. The record is kept.</p>
 
-    <form method="POST">
+    <form id="archive-form" method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}"
+          onsubmit="return confirm('Archive {{ center.name|escapejs }}? Workers will no longer see it.');">
         {% csrf_token %}
-
-        {{ form.as_p }}
-
-        <button type="submit">Save Changes</button>
     </form>
-
-    <a href="{% url 'cooling_points:my_cooling_centers' %}">
-        Back to My Centers
-    </a>
-
 {% endblock %}

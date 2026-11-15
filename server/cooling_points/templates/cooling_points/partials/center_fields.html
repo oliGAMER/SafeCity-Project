@@ -1,0 +1,11 @@
+{% include "core/partials/form_errors.html" %}
+{% include "core/partials/field.html" with field=form.name %}
+{% include "core/partials/field.html" with field=form.address %}
+<div class="row g-3">
+    <div class="col-sm-6">{% include "core/partials/field.html" with field=form.latitude %}</div>
+    <div class="col-sm-6">{% include "core/partials/field.html" with field=form.longitude %}</div>
+</div>
+<div class="row g-3">
+    <div class="col-sm-6">{% include "core/partials/field.html" with field=form.capacity %}</div>
+</div>
+{% include "core/partials/field.html" with field=form.amenities %}

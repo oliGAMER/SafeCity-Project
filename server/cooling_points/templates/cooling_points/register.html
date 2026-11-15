@@ -1,37 +1,24 @@
-{% extends 'core/base.html' %}
+{% extends "core/base.html" %}
 
-{% block title %}Register Cooling Center{% endblock %}
+{% block title %}Register a cooling center{% endblock %}
+{% block page_class %}sc-page sc-page-narrow{% endblock %}
 
 {% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Register a cooling center</h1>
+            <p>An admin checks every new center before workers can see it.</p>
+        </div>
+    </div>
 
-    <h1>Register a Cooling Center</h1>
-
-    <form method="POST">
-        {% csrf_token %}
-
-        {{ form.non_field_errors }}
-
-        {% for field in form %}
-            <div>
-                <label for="{{ field.id_for_label }}">
-                    {{ field.label }}
-                </label>
-
-                {{ field }}
-
-                {% for error in field.errors %}
-                    <p style="color: red;">
-                        {{ error }}
-                    </p>
-                {% endfor %}
+    <div class="sc-panel">
+        <form method="post" class="sc-panel-body" novalidate>
+            {% csrf_token %}
+            {% include "cooling_points/partials/center_fields.html" %}
+            <div class="sc-form-actions">
+                <button type="submit" class="btn btn-primary">Submit for approval</button>
+                <a class="btn btn-outline-dark" href="{% url 'cooling_points:my_cooling_centers' %}">Cancel</a>
             </div>
-        {% endfor %}
-
-        <button type="submit">
-            Register Center
-        </button>
-    </form>
-
-    <a href="{% url 'cooling_points:my_cooling_centers' %}">Back to My Centers</a>
-
+        </form>
+    </div>
 {% endblock %}
