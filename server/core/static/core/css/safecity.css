@@ -783,3 +783,27 @@ a.sc-user:hover .sc-avatar {
     padding: 2rem;
   }
 }
+
+/* Cooling center form (US-2.1): map pin picker and the amenity checkbox grid. */
+.sc-map {
+  height: 20rem;
+  border: 1px solid var(--sc-line-strong);
+  border-radius: var(--sc-radius);
+  isolation: isolate; /* keep Leaflet's layers under the top bar and the menu */
+}
+
+@media (min-width: 992px) {
+  .sc-map {
+    height: 26rem;
+  }
+}
+
+.sc-choice-grid .sc-fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  column-gap: 1rem;
+}
+
+.sc-choice-grid .sc-fieldset > :not(.sc-choice) {
+  grid-column: 1 / -1;
+}

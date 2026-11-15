@@ -30,7 +30,8 @@ class CoolingCenterRegistrationTests(TestCase):
             "latitude": "24.860700",
             "longitude": "67.001100",
             "capacity": 50,
-            "amenities": "Water, Shade",
+            "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": ["water", "shade"],
         }
 
     def test_volunteer_can_register_center(self):
@@ -312,7 +313,8 @@ class CoolingCenterManagementTests(TestCase):
             "latitude": "24.860700",
             "longitude": "67.001100",
             "capacity": 75,
-            "amenities": "Water, Shade",
+            "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": ["water", "shade"],
         }
 
         response = self.client.post(url, data)
@@ -461,3 +463,98 @@ class CoolingCenterPageLayoutTests(TestCase):
             follow=True,
         )
         self.assertContains(response, "alert alert-success")
+
+
+class RegisterCenterFormTests(TestCase):
+    """US-2.1: hours, amenity checkboxes, map pin inside Karachi, organization link."""
+
+    def setUp(self):
+        from accounts.models import Organization
+
+        User = get_user_model()
+        self.organization = Organization.objects.create(name="Edhi Foundation")
+        self.volunteer = User.objects.create_user(
+            username="form_volunteer", password="TestPass123!", role="volunteer",
+            organization=self.organization,
+        )
+        self.client.force_login(self.volunteer)
+        self.url = reverse("cooling_points:register_cooling_center")
+        self.valid_data = {
+            "name": "Gulshan Community Center",
+            "address": "Block 13, Gulshan-e-Iqbal, Karachi",
+            "capacity": 30,
+            "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": ["water", "shade", "seating"],
+            "latitude": "24.920700",
+            "longitude": "67.092100",
+        }
+
+    def test_form_has_hours_amenities_and_map(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'name="operating_hours"')
+        self.assertContains(response, 'name="amenities" value=', count=6)
+        for label in ("Water", "Shade", "Seating", "Fans", "Washroom", "First aid"):
+            self.assertContains(response, label)
+        self.assertContains(response, 'id="center-map"')
+        self.assertContains(response, "leaflet@1.9.4/dist/leaflet.js")
+        self.assertContains(response, "cooling_points/js/pin_picker.js")
+
+    def test_submission_saves_hours_amenities_and_organization_as_pending(self):
+        self.client.post(self.url, self.valid_data)
+
+        center = CoolingCenter.objects.get()
+        self.assertEqual(center.operating_hours, "9:00 am - 7:00 pm")
+        self.assertEqual(center.amenities, "Water, Shade, Seating")
+        self.assertEqual(center.organization, self.organization)
+        self.assertEqual(center.approval_status, "pending")
+
+    def test_hours_are_required(self):
+        response = self.client.post(self.url, {**self.valid_data, "operating_hours": ""})
+
+        self.assertEqual(set(response.context["form"].errors), {"operating_hours"})
+        self.assertEqual(CoolingCenter.objects.count(), 0)
+
+    def test_pin_outside_karachi_is_rejected(self):
+        for lat, lng in (("31.520400", "74.358700"), ("24.700000", "67.000000"), ("24.900000", "67.700000")):
+            with self.subTest(lat=lat, lng=lng):
+                response = self.client.post(self.url, {**self.valid_data, "latitude": lat, "longitude": lng})
+
+                self.assertContains(response, "The pin must be inside Karachi.")
+        self.assertEqual(CoolingCenter.objects.count(), 0)
+
+    def test_karachi_check_also_applies_outside_the_form(self):
+        from django.core.exceptions import ValidationError
+
+        center = CoolingCenter(
+            name="Lahore", manager=self.volunteer, address="Lahore", capacity=10,
+            latitude=31.5204, longitude=74.3587,
+        )
+        with self.assertRaises(ValidationError):
+            center.full_clean()  # what Django admin runs before saving
+
+    def test_missing_capacity_shows_an_error_instead_of_crashing(self):
+        response = self.client.post(self.url, {**self.valid_data, "capacity": ""})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("capacity", response.context["form"].errors)
+
+    def test_volunteer_without_an_organization_can_still_register(self):
+        self.volunteer.organization = None
+        self.volunteer.save()
+
+        self.client.post(self.url, self.valid_data)
+
+        self.assertIsNone(CoolingCenter.objects.get().organization)
+
+    def test_edit_page_ticks_saved_amenities(self):
+        center = CoolingCenter.objects.create(
+            name="Old Center", manager=self.volunteer, address="Saddar, Karachi", capacity=20,
+            latitude=24.8607, longitude=67.0011, amenities="water, fans",  # typed before checkboxes existed
+        )
+
+        response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[center.id]))
+
+        form = response.context["form"]
+        self.assertEqual(form.initial["amenities"], ["water", "fans"])
+        self.assertContains(response, 'value="water" class="form-check-input" id="id_amenities_0" checked')

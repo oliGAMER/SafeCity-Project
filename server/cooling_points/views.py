@@ -16,6 +16,7 @@ def register_cooling_center(request):
             center = form.save(commit=False)
 
             center.manager = request.user
+            center.organization = request.user.organization  # None if they have none
             center.approval_status = "pending"
             center.status = "closed"
             center.current_occupancy = 0
