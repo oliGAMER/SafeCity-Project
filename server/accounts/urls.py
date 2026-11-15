@@ -1,5 +1,6 @@
 from django.urls import path 
 from django.contrib.auth.views import LoginView, LogoutView
+from .forms import LoginForm
 from .views import register
 
 app_name = "accounts"
@@ -7,7 +8,7 @@ app_name = "accounts"
 urlpatterns = [
     path(
         "login/",
-        LoginView.as_view(template_name="accounts/login.html"),
+        LoginView.as_view(template_name="accounts/login.html", authentication_form=LoginForm),
         name="login"
     ),
 

@@ -406,3 +406,58 @@ class CoolingCenterManagementTests(TestCase):
         self.center.refresh_from_db()
 
         self.assertFalse(self.center.is_archived)
+
+class CoolingCenterPageLayoutTests(TestCase):
+
+    def setUp(self):
+        User = get_user_model()
+        self.volunteer = User.objects.create_user(
+            username="layout_volunteer", password="TestPass123!", role="volunteer"
+        )
+        self.admin_user = User.objects.create_user(
+            username="layout_admin", password="TestPass123!", role="admin"
+        )
+        self.center = CoolingCenter.objects.create(
+            name="Saddar Cooling Center",
+            manager=self.volunteer,
+            address="Saddar, Karachi",
+            capacity=50,
+            latitude=24.8607,
+            longitude=67.0011,
+        )
+
+    def test_edit_page_can_archive_the_center(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(
+            reverse("cooling_points:edit_cooling_center", args=[self.center.id])
+        )
+        archive_url = reverse("cooling_points:archive_cooling_center", args=[self.center.id])
+        self.assertContains(response, f'action="{archive_url}"')
+        self.assertContains(response, 'form="archive-form"')
+
+    def test_my_centers_shows_status_badges(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, "sc-badge--pending")
+        self.assertContains(response, "sc-badge--closed")
+
+    def test_empty_my_centers_offers_registration(self):
+        self.center.delete()
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, "No cooling centers yet")
+
+    def test_empty_pending_list_says_so(self):
+        self.center.approval_status = "approved"
+        self.center.save(update_fields=["approval_status"])
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "Nothing to review")
+
+    def test_approve_message_shows_as_success_alert(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.post(
+            reverse("cooling_points:approve_cooling_center", args=[self.center.id]),
+            follow=True,
+        )
+        self.assertContains(response, "alert alert-success")
