@@ -40,12 +40,17 @@ def register_cooling_center(request):
         {"form": form}
     )
 
+def review_reason(request):
+    """The admin's reason from the pending queue (optional to approve, required to reject)."""
+    return request.POST.get("reason", "").strip()[:500]
+
+
 @role_required("admin")
 def pending_cooling_centers(request):
     pending_centers = CoolingCenter.objects.filter(
         approval_status="pending",
         is_archived=False
-    ).order_by("id")
+    ).select_related("manager__organization", "organization").order_by("id")
 
     context = {
         "pending_centers":pending_centers
@@ -66,8 +71,7 @@ def approve_cooling_center(request, center_id):
         approval_status="pending",
         is_archived=False
     )
-    center.approval_status="approved"
-    center.save(update_fields=["approval_status"])
+    center.record_decision("approved", review_reason(request))
     messages.success(request, f"{center.name} approved.")
     return redirect("cooling_points:pending_cooling_centers")
 
@@ -80,8 +84,11 @@ def reject_cooling_center(request, center_id):
         approval_status="pending",
         is_archived=False
     )
-    center.approval_status = "rejected"
-    center.save(update_fields=["approval_status"])
+    reason = review_reason(request)
+    if not reason:
+        messages.error(request, f"Give a reason for rejecting {center.name}. The organization will see it.")
+        return redirect("cooling_points:pending_cooling_centers")
+    center.record_decision("rejected", reason)
     messages.success(request, f"{center.name} rejected.")
     return redirect("cooling_points:pending_cooling_centers")
 

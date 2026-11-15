@@ -30,6 +30,28 @@
     </div>
     {% endif %}
     {% endwith %}
+
+    {% if recent_decisions %}
+    <section class="sc-page-narrow mb-4" aria-labelledby="decisions-title">
+        <h2 class="sc-section-title mt-0" id="decisions-title">Recent decisions</h2>
+        {% for center in recent_decisions %}
+        {% if center.approval_status == "approved" %}
+        <div class="alert alert-success">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div><strong>{{ center.name }}</strong> was approved{% if center.review_reason %}: {{ center.review_reason }}{% else %}.{% endif %}
+                <span class="sc-cell-sub">{{ center.reviewed_at|timesince }} ago</span></div>
+        </div>
+        {% else %}
+        <div class="alert alert-danger">
+            <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+            <div><strong>{{ center.name }}</strong> was rejected: {{ center.review_reason }}
+                <span class="sc-cell-sub">{{ center.reviewed_at|timesince }} ago</span></div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </section>
+    {% endif %}
+
     <ul class="sc-action-list sc-page-narrow">
         <li>
             <a class="sc-action" href="{% url 'cooling_points:my_cooling_centers' %}">

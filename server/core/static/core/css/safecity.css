@@ -573,7 +573,8 @@ a.sc-user:hover .sc-avatar {
 }
 
 .sc-badge--open,
-.sc-badge--approved {
+.sc-badge--approved,
+.sc-badge--verified {
   color: var(--sc-ok);
   background: #f0fdf4;
 }
@@ -806,4 +807,11 @@ a.sc-user:hover .sc-avatar {
 
 .sc-choice-grid .sc-fieldset > :not(.sc-choice) {
   grid-column: 1 / -1;
+}
+
+/* Pending queue (US-2.2): reason box above the Approve / Reject buttons. */
+.sc-decision-form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 14rem;
 }
