@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 
@@ -10,6 +13,25 @@ KARACHI_BOUNDS = {"south": 24.75, "north": 25.65, "west": 66.65, "east": 67.60}
 def is_in_karachi(latitude, longitude):
     b = KARACHI_BOUNDS
     return b["south"] <= float(latitude) <= b["north"] and b["west"] <= float(longitude) <= b["east"]
+
+
+class CoolingCenterQuerySet(models.QuerySet):
+    def public(self):
+        """The one rule for what workers can see (US-2.2): approved and not archived.
+
+        The public map (US-2.6) and dispatch (US-4.2) should start from this
+        instead of writing their own filter.
+        """
+        return self.filter(approval_status="approved", is_archived=False)
+
+    def recent_decisions_for(self, user, days=7):
+        """Centers an admin approved or rejected in the last `days` days that this
+        volunteer should hear about: their own, and their organization's (US-2.2)."""
+        theirs = models.Q(manager=user)
+        if user.organization_id:
+            theirs |= models.Q(organization_id=user.organization_id)
+        since = timezone.now() - timedelta(days=days)
+        return self.filter(theirs, reviewed_at__gte=since, is_archived=False).order_by("-reviewed_at")
 
 
 class CoolingCenter(models.Model):
@@ -57,6 +79,11 @@ class CoolingCenter(models.Model):
     is_archived = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="closed") # status of cooling center
     approval_status = models.CharField(max_length=10, choices=APPROVAL_CHOICES, default="pending") # approval of admin
+    # Set when an admin approves or rejects the center (US-2.2); the organization sees the reason.
+    review_reason = models.TextField(blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    objects = CoolingCenterQuerySet.as_manager()
 
     def clean(self):
         super().clean() # clean inherited stuff
@@ -72,6 +99,13 @@ class CoolingCenter(models.Model):
             errors["latitude"] = "The pin must be inside Karachi. Place it inside the outlined area on the map."
         if errors:
             raise ValidationError(errors)
+
+    def record_decision(self, approval_status, reason):
+        """Approve or reject this center, keeping the admin's reason and the time."""
+        self.approval_status = approval_status
+        self.review_reason = reason
+        self.reviewed_at = timezone.now()
+        self.save(update_fields=["approval_status", "review_reason", "reviewed_at"])
 
     # for string representation of the obj
     def __str__(self):

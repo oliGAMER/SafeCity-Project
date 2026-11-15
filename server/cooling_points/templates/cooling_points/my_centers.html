@@ -35,7 +35,10 @@
                         </td>
                         <td class="sc-num">{{ center.current_occupancy }} / {{ center.capacity }}</td>
                         <td><span class="sc-badge sc-badge--{{ center.status }}">{{ center.get_status_display }}</span></td>
-                        <td><span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span></td>
+                        <td>
+                            <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
+                            {% if center.review_reason %}<span class="sc-cell-sub">{{ center.review_reason }}</span>{% endif %}
+                        </td>
                         <td>
                             <div class="sc-actions justify-content-end">
                                 <a class="btn btn-sm btn-outline-dark" href="{% url 'cooling_points:edit_cooling_center' center.id %}">

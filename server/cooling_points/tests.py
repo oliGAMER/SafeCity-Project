@@ -210,7 +210,7 @@ class CoolingCenterVerificationTests(TestCase):
             args=[self.center.id]
         )
 
-        response = self.client.post(url, follow=True)
+        response = self.client.post(url, {"reason": "Address is incomplete."}, follow=True)
 
         self.assertRedirects(response, reverse("cooling_points:pending_cooling_centers"))
         self.assertContains(response, "Test Cooling Center rejected.")
@@ -558,3 +558,126 @@ class RegisterCenterFormTests(TestCase):
         form = response.context["form"]
         self.assertEqual(form.initial["amenities"], ["water", "fans"])
         self.assertContains(response, 'value="water" class="form-check-input" id="id_amenities_0" checked')
+
+
+class VerificationDecisionTests(TestCase):
+    """US-2.2: reason field, approved-only rule, and the organization hearing about decisions."""
+
+    def setUp(self):
+        from accounts.models import Organization
+
+        User = get_user_model()
+        self.org = Organization.objects.create(name="Edhi Foundation")
+        other_org = Organization.objects.create(name="Chhipa Welfare")
+        self.admin_user = User.objects.create_user(username="decide_admin", password="TestPass123!", role="admin")
+        self.volunteer = User.objects.create_user(
+            username="decide_vol", password="TestPass123!", role="volunteer", organization=self.org
+        )
+        self.teammate = User.objects.create_user(
+            username="decide_teammate", password="TestPass123!", role="volunteer", organization=self.org
+        )
+        self.outsider = User.objects.create_user(
+            username="decide_outsider", password="TestPass123!", role="volunteer", organization=other_org
+        )
+        self.center = CoolingCenter.objects.create(
+            name="Edhi Point Saddar", manager=self.volunteer, organization=self.org,
+            address="Saddar, Karachi", capacity=40, latitude=24.8607, longitude=67.0011,
+        )
+        self.approve_url = reverse("cooling_points:approve_cooling_center", args=[self.center.id])
+        self.reject_url = reverse("cooling_points:reject_cooling_center", args=[self.center.id])
+
+    def decide(self, url, reason=""):
+        self.client.force_login(self.admin_user)
+        response = self.client.post(url, {"reason": reason}, follow=True)
+        self.center.refresh_from_db()
+        return response
+
+    def home_for(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse("home"))
+
+    def test_queue_has_a_reason_box_and_shows_the_organization(self):
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+
+        self.assertContains(response, 'name="reason"')
+        self.assertContains(response, f'formaction="{self.reject_url}"')
+        self.assertContains(response, "Edhi Foundation")
+        self.assertContains(response, "Pending verification")
+
+    def test_approve_keeps_an_optional_reason_and_the_time(self):
+        self.decide(self.approve_url, "Checked by phone.")
+
+        self.assertEqual(self.center.approval_status, "approved")
+        self.assertEqual(self.center.review_reason, "Checked by phone.")
+        self.assertIsNotNone(self.center.reviewed_at)
+
+    def test_approve_without_a_reason_is_fine(self):
+        self.decide(self.approve_url)
+
+        self.assertEqual(self.center.approval_status, "approved")
+
+    def test_reject_needs_a_reason(self):
+        response = self.decide(self.reject_url, "   ")
+
+        self.assertContains(response, "Give a reason for rejecting Edhi Point Saddar.")
+        self.assertEqual(self.center.approval_status, "pending")
+        self.assertIsNone(self.center.reviewed_at)
+
+    def test_reject_keeps_the_reason(self):
+        self.decide(self.reject_url, "Address is incomplete.")
+
+        self.assertEqual(self.center.approval_status, "rejected")
+        self.assertEqual(self.center.review_reason, "Address is incomplete.")
+
+    def test_only_approved_unarchived_centers_are_public(self):
+        def make(name, **fields):
+            return CoolingCenter.objects.create(
+                name=name, manager=self.volunteer, address="Karachi", capacity=10,
+                latitude=24.86, longitude=67.0, **fields,
+            )
+        approved = make("Approved", approval_status="approved")
+        make("Rejected", approval_status="rejected")
+        make("Archived", approval_status="approved", is_archived=True)
+
+        self.assertEqual(list(CoolingCenter.objects.public()), [approved])  # self.center is still pending
+
+    def test_volunteer_is_told_on_their_home_page(self):
+        self.decide(self.reject_url, "Address is incomplete.")
+
+        response = self.home_for(self.volunteer)
+
+        self.assertContains(response, "Recent decisions")
+        self.assertContains(response, "was rejected: Address is incomplete.")
+
+    def test_the_whole_organization_is_told(self):
+        self.decide(self.approve_url)
+
+        response = self.home_for(self.teammate)
+
+        self.assertContains(response, "<strong>Edhi Point Saddar</strong> was approved")
+
+    def test_other_organizations_are_not_told(self):
+        self.decide(self.approve_url)
+
+        response = self.home_for(self.outsider)
+
+        self.assertNotContains(response, "Edhi Point Saddar")
+
+    def test_decisions_older_than_a_week_drop_off(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self.decide(self.approve_url)
+        CoolingCenter.objects.filter(pk=self.center.pk).update(reviewed_at=timezone.now() - timedelta(days=8))
+
+        self.assertNotContains(self.home_for(self.volunteer), "Recent decisions")
+
+    def test_my_centers_shows_the_rejection_reason(self):
+        self.decide(self.reject_url, "Address is incomplete.")
+        self.client.force_login(self.volunteer)
+
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+
+        self.assertContains(response, "Address is incomplete.")

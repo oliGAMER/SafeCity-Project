@@ -6,7 +6,7 @@
     <div class="sc-page-header">
         <div>
             <h1>Center verification</h1>
-            <p>Centers volunteers submitted. Workers only see a center after you approve it.</p>
+            <p>Centers volunteers submitted. Workers only see a center after you approve it. The organization sees your decision and reason.</p>
         </div>
     </div>
 
@@ -20,7 +20,7 @@
                         <th scope="col">Submitted by</th>
                         <th scope="col">Capacity</th>
                         <th scope="col">Amenities</th>
-                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        <th scope="col">Decision</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -30,24 +30,36 @@
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
                         </td>
-                        <td>{{ center.manager.get_full_name|default:center.manager.username }}</td>
+                        <td>
+                            {{ center.manager.get_full_name|default:center.manager.username }}
+                            {% with org=center.organization|default:center.manager.organization %}
+                            {% if org %}
+                                <span class="sc-cell-sub">{{ org.name }}</span>
+                                <span class="sc-badge sc-badge--{{ org.verification_status }} mt-1">{{ org.get_verification_status_display }}</span>
+                            {% else %}
+                                <span class="sc-cell-sub">No organization</span>
+                            {% endif %}
+                            {% endwith %}
+                        </td>
                         <td class="sc-num">{{ center.capacity }}</td>
                         <td>{{ center.amenities|default:"—" }}</td>
                         <td>
-                            <div class="sc-actions justify-content-end">
-                                <form method="post" action="{% url 'cooling_points:approve_cooling_center' center.id %}">
-                                    {% csrf_token %}
+                            {# One form, two buttons: Reject sends the same reason to the reject URL. #}
+                            <form method="post" action="{% url 'cooling_points:approve_cooling_center' center.id %}" class="sc-decision-form">
+                                {% csrf_token %}
+                                <label class="visually-hidden" for="reason-{{ center.id }}">Reason for {{ center.name }}</label>
+                                <input class="form-control form-control-sm" type="text" id="reason-{{ center.id }}" name="reason"
+                                       maxlength="500" placeholder="Reason (required to reject)">
+                                <div class="sc-actions">
                                     <button type="submit" class="btn btn-sm btn-primary">
                                         Approve<span class="visually-hidden"> {{ center.name }}</span>
                                     </button>
-                                </form>
-                                <form method="post" action="{% url 'cooling_points:reject_cooling_center' center.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            formaction="{% url 'cooling_points:reject_cooling_center' center.id %}">
                                         Reject<span class="visually-hidden"> {{ center.name }}</span>
                                     </button>
-                                </form>
-                            </div>
+                                </div>
+                            </form>
                         </td>
                     </tr>
                 {% endfor %}
