@@ -1,7 +1,9 @@
 {% extends "core/base.html" %}
 
 {% block title %}Edit {{ center.name }}{% endblock %}
-{% block page_class %}sc-page sc-page-narrow{% endblock %}
+{% load static %}
+{# Wide page: form on the left, map on the right (wireframe 09). #}
+{% block extra_head %}{% include "core/partials/leaflet_css.html" %}{% endblock %}
 
 {% block content %}
     <div class="sc-page-header">
@@ -33,4 +35,9 @@
           onsubmit="return confirm('Archive {{ center.name|escapejs }}? Workers will no longer see it.');">
         {% csrf_token %}
     </form>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/leaflet_js.html" %}
+    <script src="{% static 'cooling_points/js/pin_picker.js' %}"></script>
 {% endblock %}
