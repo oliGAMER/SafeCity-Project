@@ -131,3 +131,22 @@ class BaseLayoutTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, "layout_volunteer")
         self.assertContains(response, "(Volunteer)")
+
+
+class FormStylingTests(TestCase):
+
+    def test_fields_get_bootstrap_classes(self):
+        response = self.client.get(reverse("accounts:register"))
+        self.assertContains(response, 'class="form-control"', html=False)
+        self.assertContains(response, 'class="form-select"', html=False)
+
+    def test_invalid_field_is_marked(self):
+        response = self.client.post(reverse("accounts:register"), {"username": ""})
+        self.assertContains(response, "is-invalid")
+        self.assertContains(response, 'aria-invalid="true"')
+
+    def test_wrong_password_shows_error_alert(self):
+        response = self.client.post(
+            reverse("accounts:login"), {"username": "nobody", "password": "wrong"}
+        )
+        self.assertContains(response, 'class="alert alert-danger"')

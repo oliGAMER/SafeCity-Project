@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block layout %}
+<main id="main" class="sc-auth">
+    <div class="sc-auth-panel">
+        <a class="sc-auth-brand" href="{% url 'home' %}">
+            <img src="{% static 'core/img/logo.svg' %}" alt="" width="48" height="48">
+            <strong>SafeCity</strong>
+            <span>Stay safe in the heat</span>
+        </a>
+
+        {% include "core/partials/messages.html" %}
+
+        <div class="sc-auth-card">
+            {% block content %}{% endblock %}
+        </div>
+
+        {% block below_card %}{% endblock %}
+    </div>
+</main>
+{% endblock %}

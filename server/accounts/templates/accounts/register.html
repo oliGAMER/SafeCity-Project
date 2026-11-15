@@ -1,15 +1,21 @@
-{% extends 'core/base.html' %}
+{% extends "core/auth_base.html" %}
 
-{% block title %}SafeCity | Register{% endblock %}
+{% block title %}Create account{% endblock %}
 
 {% block content %}
-<div class="container">
-    <h1>Register for SafeCity</h1>
-    <form method="POST">
+    <h1>Join SafeCity</h1>
+    <p class="text-body-secondary mt-n2 mb-4">Workers see heat alerts and nearby shade. Volunteers run cooling centers and help during emergencies.</p>
+
+    <form method="post" novalidate>
         {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Register</button>
+        {% include "core/partials/form_errors.html" %}
+        {% for field in form %}
+            {% include "core/partials/field.html" %}
+        {% endfor %}
+        <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Create account</button>
     </form>
-    <p>Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
-</div>
+{% endblock %}
+
+{% block below_card %}
+    <p class="sc-auth-switch">Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
 {% endblock %}
