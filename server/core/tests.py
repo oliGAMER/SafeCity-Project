@@ -83,3 +83,51 @@ class HomePageLinkTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, reverse("cooling_points:pending_cooling_centers"))
         self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))
+
+
+class BaseLayoutTests(TestCase):
+    """The shared layout: theme assets, role-based sidebar, active link, logout and messages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.worker = User.objects.create_user(
+            username="layout_worker", password="test-only-password", role="worker"
+        )
+        cls.volunteer = User.objects.create_user(
+            username="layout_volunteer", password="test-only-password", role="volunteer"
+        )
+
+    def test_pages_load_bootstrap_and_theme(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "bootstrap@5.3.3/dist/css/bootstrap.min.css")
+        self.assertContains(response, "core/css/safecity.css")
+
+    def test_guest_gets_no_sidebar_or_logout(self):
+        response = self.client.get(reverse("home"))
+        self.assertNotContains(response, 'id="sc-nav"')
+        self.assertNotContains(response, reverse("accounts:logout"))
+
+    def test_signed_in_user_gets_sidebar_with_logout(self):
+        self.client.force_login(self.worker)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, 'id="sc-nav"')
+        self.assertContains(response, f'action="{reverse("accounts:logout")}"')
+
+    def test_worker_sidebar_has_no_volunteer_or_admin_pages(self):
+        self.client.force_login(self.worker)
+        response = self.client.get(reverse("home"))
+        self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))
+        self.assertNotContains(response, reverse("cooling_points:pending_cooling_centers"))
+
+    def test_current_page_is_marked_in_sidebar(self):
+        self.client.force_login(self.volunteer)
+        url = reverse("cooling_points:my_cooling_centers")
+        response = self.client.get(url)
+        self.assertContains(response, f'class="nav-link active" href="{url}" aria-current="page"', html=False)
+        self.assertContains(response, 'aria-current="page"', count=1)
+
+    def test_top_bar_shows_name_and_role(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "layout_volunteer")
+        self.assertContains(response, "(Volunteer)")

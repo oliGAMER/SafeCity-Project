@@ -1,0 +1,31 @@
+{% load safecity %}
+<div class="sc-nav-user d-lg-none">
+    <span class="sc-avatar" aria-hidden="true">{{ display_name|first|upper }}</span>
+    <span>
+        <strong class="d-block">{{ display_name }}</strong>
+        <span class="text-body-secondary">{{ user.get_role_display }}</span>
+    </span>
+</div>
+
+<ul class="nav flex-column sc-nav">
+    {% nav_link "home" "Home" "house" %}
+
+    {% if user.role == "volunteer" %}
+        {% nav_link "cooling_points:my_cooling_centers" "My centers" "buildings" "cooling_points:edit_cooling_center" %}
+        {% nav_link "cooling_points:register_cooling_center" "Register a center" "plus-circle" %}
+    {% elif user.role == "admin" %}
+        {% nav_link "cooling_points:pending_cooling_centers" "Pending centers" "patch-check" %}
+        {% if user.is_staff %}
+            {% nav_link "admin:index" "Django admin" "sliders" %}
+        {% endif %}
+    {% endif %}
+</ul>
+
+<div class="sc-nav-divider" role="presentation"></div>
+
+<form method="post" action="{% url 'accounts:logout' %}" class="sc-nav">
+    {% csrf_token %}
+    <button type="submit" class="nav-link">
+        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out
+    </button>
+</form>
