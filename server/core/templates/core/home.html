@@ -1,36 +1,78 @@
-{% extends 'core/base.html' %}
+{% extends "core/base.html" %}
+
 {% block content %}
-    <h1>Welcome to SafeCity</h1>
-    <p>SafeCity is an innovative platform dedicated to enhancing urban safety and community well-being for labourers.</p>
+{% if user.is_authenticated %}
 
-    {% if user.is_authenticated %}
-
-    <p>Welcome, {{ user.username }}!</p>
+    <div class="sc-page-header">
+        <div>
+            <h1>Welcome, {{ display_name }}</h1>
+            {% if user.role == "volunteer" %}
+            <p>Manage the cooling centers you run and register new ones.</p>
+            {% elif user.role == "admin" %}
+            <p>Review new cooling centers before workers can see them.</p>
+            {% else %}
+            <p>Rest in the shade, drink water often, and call for help early.</p>
+            {% endif %}
+        </div>
+    </div>
 
     {% if user.role == "volunteer" %}
-    <ul>
-        <li><a href="{% url 'cooling_points:my_cooling_centers' %}">My cooling centers</a></li>
-        <li><a href="{% url 'cooling_points:register_cooling_center' %}">Register a cooling center</a></li>
+    <ul class="sc-action-list sc-page-narrow">
+        <li>
+            <a class="sc-action" href="{% url 'cooling_points:my_cooling_centers' %}">
+                <i class="bi bi-buildings" aria-hidden="true"></i>
+                <div><strong>My centers</strong><span>See status and capacity, edit details, or archive a center.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'cooling_points:register_cooling_center' %}">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                <div><strong>Register a center</strong><span>An admin checks it before it goes live.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
     </ul>
     {% elif user.role == "admin" %}
-    <ul>
-        <li><a href="{% url 'cooling_points:pending_cooling_centers' %}">Pending cooling centers</a></li>
+    <ul class="sc-action-list sc-page-narrow">
+        <li>
+            <a class="sc-action" href="{% url 'cooling_points:pending_cooling_centers' %}">
+                <i class="bi bi-patch-check" aria-hidden="true"></i>
+                <div><strong>Pending centers</strong><span>Approve or reject centers that volunteers submitted.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
         {% if user.is_staff %}
-        <li><a href="{% url 'admin:index' %}">Django admin</a></li>
+        <li>
+            <a class="sc-action" href="{% url 'admin:index' %}">
+                <i class="bi bi-sliders" aria-hidden="true"></i>
+                <div><strong>Django admin</strong><span>Manage user accounts, roles and every center record.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
         {% endif %}
     </ul>
-    {% endif %}
-
-    <form method="post" action="{% url 'accounts:logout' %}">
-        {% csrf_token %}
-        <button type="submit">Logout</button>
-    </form>
-
     {% else %}
-
-    <p>Welcome, Guest!</p>
-    <a href="{% url 'accounts:login' %}">Login</a>
-    <a href="{% url 'accounts:register' %}">Register</a>
-
+    <div class="sc-page-narrow">
+        {% include "core/partials/emergency.html" %}
+    </div>
     {% endif %}
+
+{% else %}
+
+    <div class="sc-page-narrow">
+        <div class="sc-page-header">
+            <div>
+                <h1>Shade and help during Karachi's heatwaves</h1>
+            </div>
+        </div>
+        <p class="sc-lede">SafeCity helps outdoor workers find nearby cooling centers, and lets volunteers keep those centers up to date.</p>
+        <div class="d-grid gap-2 d-sm-flex mt-4 mb-5">
+            <a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}">Create an account</a>
+            <a class="btn btn-outline-dark btn-lg" href="{% url 'accounts:login' %}">Log in</a>
+        </div>
+        {% include "core/partials/emergency.html" %}
+    </div>
+
+{% endif %}
 {% endblock %}
