@@ -17,6 +17,19 @@
     </div>
 
     {% if user.role == "volunteer" %}
+    {% with org=user.organization %}
+    {% if org and org.verification_status == "pending" %}
+    <div class="alert alert-warning sc-page-narrow" role="status">
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+        <div><strong>{{ org.name }}</strong> is pending verification. An admin will check it soon.</div>
+    </div>
+    {% elif org and org.verification_status == "rejected" %}
+    <div class="alert alert-danger sc-page-narrow" role="status">
+        <i class="bi bi-x-octagon" aria-hidden="true"></i>
+        <div><strong>{{ org.name }}</strong> was not verified. Contact the SafeCity team to find out why.</div>
+    </div>
+    {% endif %}
+    {% endwith %}
     <ul class="sc-action-list sc-page-narrow">
         <li>
             <a class="sc-action" href="{% url 'cooling_points:my_cooling_centers' %}">

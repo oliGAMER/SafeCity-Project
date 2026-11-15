@@ -138,7 +138,7 @@ class FormStylingTests(TestCase):
     def test_fields_get_bootstrap_classes(self):
         response = self.client.get(reverse("accounts:register"))
         self.assertContains(response, 'class="form-control"', html=False)
-        self.assertContains(response, 'class="form-select"', html=False)
+        self.assertContains(response, 'class="form-check-input"', html=False)
 
     def test_invalid_field_is_marked(self):
         response = self.client.post(reverse("accounts:register"), {"username": ""})

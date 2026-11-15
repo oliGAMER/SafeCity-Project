@@ -19,3 +19,24 @@
 {% block below_card %}
     <p class="sc-auth-switch">Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+    // Show "Organization name" only when "Cooling center volunteer" is picked.
+    // Without JavaScript the box simply stays visible, and the server still checks it.
+    (function () {
+        const orgGroup = document.getElementById("{{ form.organization_name.auto_id }}_group");
+        const roleInputs = document.querySelectorAll('input[name="{{ form.role.html_name }}"]');
+
+        function showOrHideOrganization() {
+            const picked = document.querySelector('input[name="{{ form.role.html_name }}"]:checked');
+            orgGroup.hidden = !(picked && picked.value === "volunteer");
+        }
+
+        roleInputs.forEach(function (input) {
+            input.addEventListener("change", showOrHideOrganization);
+        });
+        showOrHideOrganization();
+    })();
+</script>
+{% endblock %}
