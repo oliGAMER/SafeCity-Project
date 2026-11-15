@@ -1,3 +1,22 @@
+{% if field.widget_type == "radioselect" or field.widget_type == "checkboxselectmultiple" %}
+<fieldset class="mb-3 sc-fieldset"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_helptext"{% endif %}>
+    <legend class="form-label">
+        {{ field.label }}{% if not field.field.required %} <span class="text-body-secondary fw-normal">(optional)</span>{% endif %}
+    </legend>
+    {% for choice in field %}
+    <div class="form-check sc-choice">
+        {{ choice.tag }}
+        <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+    </div>
+    {% endfor %}
+    {% if field.help_text %}
+    <div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>
+    {% endif %}
+    {% for error in field.errors %}
+    <div class="invalid-feedback d-block">{{ error }}</div>
+    {% endfor %}
+</fieldset>
+{% else %}
 <div class="mb-3">
     <label class="form-label" for="{{ field.id_for_label }}">
         {{ field.label }}{% if not field.field.required %} <span class="text-body-secondary fw-normal">(optional)</span>{% endif %}
@@ -10,3 +29,4 @@
     <div class="invalid-feedback d-block">{{ error }}</div>
     {% endfor %}
 </div>
+{% endif %}
