@@ -178,6 +178,11 @@ if env_bool("DJANGO_HTTPS", False):
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
+# Tell other sites only which site a request came from (e.g. https://safecity.onrender.com),
+# never the page. OpenStreetMap blocks map tiles requested with no Referer at all, which is
+# what Django's default ("same-origin") gives, so every Leaflet map showed "Access blocked".
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
