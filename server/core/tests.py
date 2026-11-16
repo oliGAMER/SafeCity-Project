@@ -102,6 +102,11 @@ class BaseLayoutTests(TestCase):
         self.assertContains(response, "bootstrap@5.3.3/dist/css/bootstrap.min.css")
         self.assertContains(response, "core/css/safecity.css")
 
+    def test_map_tiles_are_sent_the_site_address(self):
+        # OpenStreetMap blocks tile requests that carry no Referer (the US-2.1 pin map).
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.headers["Referrer-Policy"], "strict-origin-when-cross-origin")
+
     def test_guest_gets_no_sidebar_or_logout(self):
         response = self.client.get(reverse("home"))
         self.assertNotContains(response, 'id="sc-nav"')
