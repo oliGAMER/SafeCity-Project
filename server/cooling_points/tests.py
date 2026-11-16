@@ -681,3 +681,29 @@ class VerificationDecisionTests(TestCase):
         response = self.client.get(reverse("cooling_points:my_cooling_centers"))
 
         self.assertContains(response, "Address is incomplete.")
+
+
+class AdminCannotDeleteCentersTests(TestCase):
+    """US-2.3: Django admin archives centers like everyone else; it can't delete them."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.superuser = User.objects.create_superuser(username="site_admin", password="TestPass123!")
+        self.center = CoolingCenter.objects.create(
+            name="Saddar Cooling Center", manager=self.superuser, address="Saddar, Karachi",
+            capacity=50, latitude=24.8607, longitude=67.0011,
+        )
+        self.client.force_login(self.superuser)
+
+    def test_delete_page_is_refused(self):
+        response = self.client.post(
+            reverse("admin:cooling_points_coolingcenter_delete", args=[self.center.id]), {"post": "yes"}
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(CoolingCenter.objects.filter(pk=self.center.pk).exists())
+
+    def test_list_has_no_delete_action(self):
+        response = self.client.get(reverse("admin:cooling_points_coolingcenter_changelist"))
+
+        self.assertNotContains(response, "delete_selected")
