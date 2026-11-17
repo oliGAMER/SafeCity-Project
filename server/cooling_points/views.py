@@ -2,8 +2,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from core.decorators import role_required
+from core.geo import distance_km
 from .forms import CoolingCenterRegistrationForm
-from .models import CoolingCenter
+from .models import KARACHI_BOUNDS, CoolingCenter, is_in_karachi
 
 
 @role_required("volunteer")
@@ -143,3 +144,41 @@ def archive_cooling_center(request,center_id):
     center.save(update_fields=["is_archived"])
     messages.success(request, f"{center.name} archived.")
     return redirect("cooling_points:my_cooling_centers")
+
+
+# Where the nearby map starts when we don't know where the user is (central Karachi).
+KARACHI_CENTER = (24.8607, 67.0011)
+# The list shows the closest centers only, so it stays short on a phone.
+NEARBY_LIMIT = 20
+
+
+def location_from(request):
+    """The point in the URL (?lat=...&lng=...), or None if it's missing, unreadable or outside Karachi."""
+    try:
+        lat = float(request.GET["lat"])
+        lng = float(request.GET["lng"])
+    except (KeyError, ValueError):
+        return None
+    return (lat, lng) if is_in_karachi(lat, lng) else None
+
+
+def nearby_cooling_centers(request):
+    """Find nearby centers (US-2.6). Open to everyone, including guests without an account.
+
+    Starts from CoolingCenter.objects.public(), so only approved, non-archived
+    centers appear (US-2.2, US-2.3).
+    """
+    location = location_from(request)
+    origin = location or KARACHI_CENTER
+    centers = list(CoolingCenter.objects.public())
+    for center in centers:
+        center.distance_km = distance_km(origin[0], origin[1], center.latitude, center.longitude)
+    centers.sort(key=lambda center: center.distance_km)
+
+    context = {
+        "centers": centers[:NEARBY_LIMIT],
+        "origin": origin,
+        "has_location": location is not None,
+        "karachi_bounds": KARACHI_BOUNDS,
+    }
+    return render(request, "cooling_points/nearby.html", context)

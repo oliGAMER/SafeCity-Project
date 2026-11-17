@@ -1,6 +1,10 @@
-from django.test import TestCase
+from decimal import Decimal
+
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+
+from .geo import distance_km
 
 User = get_user_model()
 
@@ -155,3 +159,22 @@ class FormStylingTests(TestCase):
             reverse("accounts:login"), {"username": "nobody", "password": "wrong"}
         )
         self.assertContains(response, 'class="alert alert-danger"')
+
+
+class DistanceTests(SimpleTestCase):
+    """core/geo.py: distances used to sort centers (US-2.6)."""
+
+    def test_same_point_is_zero(self):
+        self.assertEqual(distance_km(24.8607, 67.0011, 24.8607, 67.0011), 0)
+
+    def test_one_degree_of_latitude_is_about_111_km(self):
+        self.assertAlmostEqual(distance_km(24, 67, 25, 67), 111.19, places=1)
+
+    def test_distance_is_the_same_both_ways(self):
+        there = distance_km(24.8607, 67.0011, 24.9180, 67.0971)
+        back = distance_km(24.9180, 67.0971, 24.8607, 67.0011)
+        self.assertAlmostEqual(there, back)
+
+    def test_accepts_decimal_values_from_the_database(self):
+        km = distance_km(Decimal("24.860700"), Decimal("67.001100"), 24.9180, 67.0971)
+        self.assertAlmostEqual(km, 11.7, places=0)
