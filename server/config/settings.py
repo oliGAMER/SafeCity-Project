@@ -12,8 +12,13 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import pymysql
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+# Django's MySQL backend talks to the database through PyMySQL. It's pure Python,
+# so it installs on Render, which lacks the MySQL C libraries mysqlclient needs.
+pymysql.install_as_MySQLdb()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -110,6 +115,11 @@ DATABASES = {
         'OPTIONS': {'charset': 'utf8mb4'},
     }
 }
+
+# Hosted MySQL (Aiven) only accepts encrypted connections. DB_SSL_CA is the path to
+# the provider's CA certificate; on Render it's a Secret File at /etc/secrets/ca.pem.
+if os.environ.get("DB_SSL_CA"):
+    DATABASES["default"]["OPTIONS"]["ssl"] = {"ca": os.environ["DB_SSL_CA"]}
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
