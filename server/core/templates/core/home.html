@@ -77,6 +77,13 @@
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:zone_list' %}">
+                <i class="bi bi-map" aria-hidden="true"></i>
+                <div><strong>Risk zones</strong><span>Draw, edit and archive the city's heat risk zones.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
         {% if user.is_staff %}
         <li>
             <a class="sc-action" href="{% url 'admin:index' %}">
@@ -88,6 +95,15 @@
         {% endif %}
     </ul>
     {% else %}
+    <ul class="sc-action-list sc-page-narrow">
+        <li>
+            <a class="sc-action" href="{% url 'cooling_points:nearby_cooling_centers' %}">
+                <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                <div><strong>Nearby cooling centers</strong><span>Find water and shade close to you.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+    </ul>
     <div class="sc-page-narrow">
         {% include "core/partials/emergency.html" %}
     </div>
@@ -105,6 +121,7 @@
         <div class="d-grid gap-2 d-sm-flex mt-4 mb-5">
             <a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}">Create an account</a>
             <a class="btn btn-outline-dark btn-lg" href="{% url 'accounts:login' %}">Log in</a>
+            <a class="btn btn-outline-dark btn-lg" href="{% url 'cooling_points:nearby_cooling_centers' %}">Find a cooling center</a>
         </div>
         {% include "core/partials/emergency.html" %}
     </div>

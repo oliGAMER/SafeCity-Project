@@ -9,12 +9,14 @@
 
 <ul class="nav flex-column sc-nav">
     {% nav_link "home" "Home" "house" %}
+    {% nav_link "cooling_points:nearby_cooling_centers" "Nearby centers" "geo-alt" %}
 
     {% if user.role == "volunteer" %}
         {% nav_link "cooling_points:my_cooling_centers" "My centers" "buildings" "cooling_points:edit_cooling_center" %}
         {% nav_link "cooling_points:register_cooling_center" "Register a center" "plus-circle" %}
     {% elif user.role == "admin" %}
         {% nav_link "cooling_points:pending_cooling_centers" "Pending centers" "patch-check" %}
+        {% nav_link "risk_zones:zone_list" "Risk zones" "map" "risk_zones:create_zone" "risk_zones:edit_zone" %}
         {% if user.is_staff %}
             {% nav_link "admin:index" "Django admin" "sliders" %}
         {% endif %}

@@ -1,6 +1,6 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 
 from .models import CoolingCenter
 
@@ -707,3 +707,103 @@ class AdminCannotDeleteCentersTests(TestCase):
         response = self.client.get(reverse("admin:cooling_points_coolingcenter_changelist"))
 
         self.assertNotContains(response, "delete_selected")
+
+
+class NearbyCentersTests(TestCase):
+    """US-2.6: anyone can find approved centers near them, on a map and in a list."""
+
+    url = reverse_lazy("cooling_points:nearby_cooling_centers")
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="nearby_volunteer", password="TestPass123!", role="volunteer")
+        cls.worker = User.objects.create_user(username="nearby_worker", password="TestPass123!", role="worker")
+
+    def make_center(self, name, latitude, longitude, **extra):
+        values = {
+            "manager": self.volunteer, "address": "Karachi", "capacity": 30,
+            "operating_hours": "9:00 am - 7:00 pm", "amenities": "Water, Shade",
+            "approval_status": "approved", "status": "open",
+        }
+        values.update(extra)
+        return CoolingCenter.objects.create(name=name, latitude=latitude, longitude=longitude, **values)
+
+    def listed_names(self, response):
+        return [center.name for center in response.context["centers"]]
+
+    # Who can open it
+    def test_guests_can_open_the_page(self):
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_workers_can_open_the_page(self):
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    # US-2.2 and US-2.3: only public centers appear
+    def test_only_approved_unarchived_centers_are_listed(self):
+        self.make_center("Approved", 24.86, 67.01)
+        self.make_center("Pending", 24.86, 67.01, approval_status="pending")
+        self.make_center("Rejected", 24.86, 67.01, approval_status="rejected")
+        self.make_center("Archived", 24.86, 67.01, is_archived=True)
+        response = self.client.get(self.url)
+        self.assertEqual(self.listed_names(response), ["Approved"])
+        self.assertNotContains(response, "Pending")
+        self.assertNotContains(response, "Archived")
+
+    # Card item 1: map and list sorted by distance
+    def test_centers_are_sorted_by_distance_from_the_pin(self):
+        self.make_center("Saddar", 24.8607, 67.0284)
+        self.make_center("Gulshan", 24.9207, 67.0921)
+        response = self.client.get(self.url, {"lat": "24.92", "lng": "67.09"})
+        self.assertEqual(self.listed_names(response), ["Gulshan", "Saddar"])
+        self.assertContains(response, "Closest to your pin first")
+
+    def test_without_a_pin_distances_are_from_central_karachi(self):
+        self.make_center("Gulshan", 24.9207, 67.0921)
+        self.make_center("Saddar", 24.8607, 67.0284)
+        response = self.client.get(self.url)
+        self.assertEqual(self.listed_names(response), ["Saddar", "Gulshan"])
+        self.assertContains(response, "Distances are from central Karachi")
+
+    def test_a_bad_or_outside_karachi_pin_falls_back_to_central_karachi(self):
+        for params in ({"lat": "abc", "lng": "67.0"}, {"lat": "10", "lng": "10"}, {"lat": "24.9"}):
+            response = self.client.get(self.url, params)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "Distances are from central Karachi")
+
+    def test_only_the_nearest_20_are_listed(self):
+        for number in range(21):
+            self.make_center(f"Center {number}", 24.86 + number * 0.01, 67.01)
+        response = self.client.get(self.url, {"lat": "24.86", "lng": "67.01"})
+        self.assertEqual(len(response.context["centers"]), 20)
+        self.assertNotIn("Center 20", self.listed_names(response))
+
+    def test_page_has_the_map_and_location_button(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'id="nearby-map"')
+        self.assertContains(response, 'id="use-my-location"')
+        self.assertContains(response, "cooling_points/js/nearby_map.js")
+
+    # Card item 2: status, amenities and hours
+    def test_each_center_shows_status_amenities_hours_and_distance(self):
+        self.make_center("Al-Noor", 24.871, 66.999, status="full",
+                         amenities="Shade, Water", operating_hours="8:00 am - 8:00 pm")
+        response = self.client.get(self.url, {"lat": "24.871", "lng": "66.999"})
+        self.assertContains(response, "sc-badge--full")
+        self.assertContains(response, "Shade, Water")
+        self.assertContains(response, "8:00 am - 8:00 pm")
+        self.assertContains(response, "0.0 km away")
+
+    def test_no_centers_says_so(self):
+        self.assertContains(self.client.get(self.url), "No cooling centers yet")
+
+    # Links to the page
+    def test_signed_in_sidebar_links_here(self):
+        self.client.force_login(self.volunteer)
+        self.assertContains(self.client.get(reverse("home")), f'href="{self.url}"')
+
+    def test_worker_and_guest_home_pages_link_here(self):
+        self.assertContains(self.client.get(reverse("home")), "Find a cooling center")
+        self.client.force_login(self.worker)
+        self.assertContains(self.client.get(reverse("home")), "Find water and shade close to you")

@@ -2,6 +2,7 @@
 
 {% block title %}{% if zone %}Edit {{ zone.name }}{% else %}New risk zone{% endif %}{% endblock %}
 {% block page_class %}sc-page sc-page-narrow{% endblock %}
+{% block extra_head %}{% include "core/partials/leaflet_css.html" %}{% endblock %}
 
 {% block content %}
     <div class="sc-page-header">
@@ -10,8 +11,6 @@
             <p>Name the zone, click its center on the map, then set the radius.</p>
         </div>
     </div>
-
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <div class="sc-panel">
         <form method="post" class="sc-panel-body" novalidate>
@@ -58,8 +57,10 @@
         {% csrf_token %}
     </form>
     {% endif %}
+{% endblock %}
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% block extra_js %}
+    {% include "core/partials/leaflet_js.html" %}
     <script>
         const latInput = document.getElementById("{{ form.center_latitude.id_for_label }}");
         const lngInput = document.getElementById("{{ form.center_longitude.id_for_label }}");
