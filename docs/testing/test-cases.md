@@ -1,0 +1,149 @@
+# SafeCity Test Cases: Sprint 1
+
+See [test-plan.md](test-plan.md) for the approach.
+
+**Types:** **Auto** = automated Django test (file and test names given). **Manual** = run by hand in Chrome on desktop and in device mode (phone).
+
+**Results:**
+- **Pass (CI)**: passed in GitHub Actions on `develop`, 18 Nov 2026 (192 tests, MySQL 8).
+- **Pass (date)**: run by hand on that date.
+- **✏️**: not run yet. Run it, then write Pass or Fail with the date and who ran it.
+
+Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `risk_zones/tests.py`, `risk_zones/test_weather.py` (all under `server/`).
+
+---
+
+## US-1.1 Register
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-1.1-01 | Sign up with name, phone or email, password and role | Auto | `RegistrationTests`: `test_form_has_the_card_fields`, `test_worker_can_register_and_is_told_to_log_in`, `test_can_sign_up_with_only_a_phone`, `test_can_sign_up_with_only_an_email` | Account created; user told to log in | Pass (CI) |
+| TC-1.1-02 | Missing name or contact is rejected | Auto | `test_name_is_required`, `test_phone_or_email_is_required` | Form error, no account | Pass (CI) |
+| TC-1.1-03 | Duplicate email or phone is rejected | Auto | `test_same_email_cannot_register_twice`, `test_same_phone_cannot_register_twice` | Clear error message | Pass (CI) |
+| TC-1.1-04 | Phone must be a Pakistani mobile; +92 stored as 03… | Auto | `test_phone_must_be_a_pakistani_mobile`, `test_phone_with_country_code_is_stored_as_03`, `PhoneNumberTests` | Bad numbers rejected; numbers stored the same way | Pass (CI) |
+| TC-1.1-05 | Volunteers name an organization, which starts pending | Auto | `test_volunteer_must_name_their_organization`, `test_volunteer_organization_starts_pending`, `test_each_volunteer_gets_their_own_organization`, `test_worker_does_not_get_an_organization` | Organization saved as "pending verification" | Pass (CI) |
+| TC-1.1-06 | Nobody can sign up as admin | Auto | `test_nobody_can_self_register_as_admin` | Admin role not offered or accepted | Pass (CI) |
+| TC-1.1-07 | Register on a phone | Manual | Open /accounts/register/ in device mode; sign up as a volunteer | Organization box appears only for volunteers; form fits the screen | ✏️ |
+
+## US-1.2 Login / Logout
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-1.2-01 | Log in with email or phone, written any way | Auto | `EmailOrPhoneLoginTests`: `test_log_in_with_phone_written_any_way`, `test_log_in_with_email_in_any_case`; `test_new_user_can_log_in_with_their_email` | Logged in | Pass (CI) |
+| TC-1.2-02 | Wrong password shows a general error | Auto | `test_wrong_password_does_not_log_in`, `test_wrong_password_shows_a_clear_message`, `FormStylingTests.test_wrong_password_shows_error_alert` | Not logged in; same message whichever part is wrong | Pass (CI) |
+| TC-1.2-03 | Inactive account can't log in | Auto | `test_inactive_account_cannot_log_in` | Not logged in | Pass (CI) |
+| TC-1.2-04 | After login, user lands on their role's home page | Auto | `test_login_redirects_home`, `HomePageLinkTests` | Home shows the links for that role | Pass (CI) |
+| TC-1.2-05 | Logout ends the session | Auto | `test_logout_ends_session` | Protected pages ask to log in again | Pass (CI) |
+
+## US-1.3 Reset and change password
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-1.3-01 | Change password needs the current one | Auto | `ChangePasswordTests`: `test_current_password_is_required`, `test_password_is_changed_and_you_stay_logged_in`, `test_you_must_be_logged_in` | Changed only with the right current password | Pass (CI) |
+| TC-1.3-02 | "Forgot password" emails a link that works once | Auto | `ForgotPasswordTests`: `test_reset_email_is_sent_with_a_link`, `test_link_sets_a_new_password`, `test_link_works_only_once` | New password set; second use refused | Pass (CI) |
+| TC-1.3-03 | Reset link expires after 30 minutes | Auto | `test_link_expires_after_30_minutes` | Expired link refused | Pass (CI) |
+| TC-1.3-04 | Unknown email gets the same page and no email | Auto | `test_unknown_email_gets_the_same_page_and_no_email` | Page doesn't reveal who has an account | Pass (CI) |
+| TC-1.3-05 | Changing the password cancels old reset links | Auto | `test_changing_password_cancels_old_reset_links` | Old link refused | Pass (CI) |
+
+## US-1.4 Manage profile
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-1.4-01 | Edit name, phone and work area; email read-only | Auto | `ProfileTests`: `test_page_shows_current_details_and_read_only_email`, `test_changes_are_saved_and_shown_immediately`, `test_email_and_role_cannot_be_changed_here` | Changes saved and shown straight away | Pass (CI) |
+| TC-1.4-02 | Profile validation | Auto | `test_name_is_required`, `test_phone_must_be_a_pakistani_mobile`, `test_phone_of_another_account_is_rejected`, `test_phone_only_user_must_keep_a_phone` | Bad input rejected with a message | Pass (CI) |
+| TC-1.4-03 | Must be logged in | Auto | `test_you_must_be_logged_in` | Guest sent to login | Pass (CI) |
+
+## US-1.5 Role-based access
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-1.5-01 | Workers can't open center or admin pages | Auto | `RoleAccessTests.test_worker_cannot_access_volunteer_page`, `test_worker_cannot_register_center`, `test_worker_cannot_view_pending_centers`, `test_worker_cannot_view_my_centers` | 403 | Pass (CI) |
+| TC-1.5-02 | Volunteers only edit their own centers | Auto | `test_volunteer_cannot_edit_other_center`, `test_volunteer_cannot_archive_other_center`, `test_volunteer_cannot_view_other_centers` | Other centers not found / not shown | Pass (CI) |
+| TC-1.5-03 | Admins reach verification and zone tools; others get 403 | Auto | `test_admin_can_view_pending_centers`, `test_volunteer_cannot_approve_center`, `RiskZonePermissionTests` | Admin allowed; others 403 | Pass (CI) |
+| TC-1.5-04 | Superusers get the admin role | Auto | `SuperuserRoleTests` | `createsuperuser` makes an admin | Pass (CI) |
+| TC-1.5-05 | Sidebar only shows pages the role can use | Auto | `test_worker_sidebar_has_no_volunteer_or_admin_pages`, `HomePageLinkTests` | Workers see no volunteer or admin links | Pass (CI) |
+
+## US-2.1 Register a cooling center
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.1-01 | Form has name, address, pin, hours and amenities | Auto | `RegisterCenterFormTests.test_form_has_hours_amenities_and_map`, `test_hours_are_required` | All fields present; hours required | Pass (CI) |
+| TC-2.1-02 | New center is saved as pending and closed | Auto | `test_volunteer_can_register_center`, `test_submission_saves_hours_amenities_and_organization_as_pending`, `test_volunteer_cannot_set_approval_or_manager` | Pending, owned by the volunteer | Pass (CI) |
+| TC-2.1-03 | Pin must be inside Karachi | Auto | `test_pin_outside_karachi_is_rejected`, `test_karachi_check_also_applies_outside_the_form` | Error; not saved | Pass (CI) |
+| TC-2.1-04 | Pick the location on the map | Manual | As a volunteer, open Register a center; click the map, drag the pin | Lat/long boxes fill in; map tiles show Karachi | ✏️ |
+
+## US-2.2 Admin verification
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.2-01 | Pending queue with approve, reject and a reason | Auto | `test_queue_has_a_reason_box_and_shows_the_organization`, `test_admin_can_approve_center`, `test_admin_can_reject_center`, `test_reject_needs_a_reason` | Decision saved with reason and time | Pass (CI) |
+| TC-2.2-02 | Only approved, unarchived centers are public | Auto | `test_only_approved_unarchived_centers_are_public`, `NearbyCentersTests.test_only_approved_unarchived_centers_are_listed` | Pending, rejected and archived never shown to workers | Pass (CI) |
+| TC-2.2-03 | Organization is told the decision in the app | Auto | `test_volunteer_is_told_on_their_home_page`, `test_the_whole_organization_is_told`, `test_other_organizations_are_not_told`, `test_my_centers_shows_the_rejection_reason` | Notice on home and My centers | Pass (CI) |
+| TC-2.2-04 | A decided center can't be decided again | Auto | `test_already_decided_center_cannot_be_approved_again` | Refused | Pass (CI) |
+
+## US-2.3 Edit and archive a listing
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.3-01 | Edits are saved and shown | Auto | `test_volunteer_can_edit_own_center`, `test_edit_page_ticks_saved_amenities` | Changes shown on My centers | Pass (CI) |
+| TC-2.3-02 | Archive keeps the record and hides the center | Auto | `test_volunteer_can_archive_own_center`, `test_archive_requires_post`, `NearbyCentersTests.test_only_approved_unarchived_centers_are_listed` | Row kept; not on the map | Pass (CI) |
+| TC-2.3-03 | Centers can't be deleted, even in Django admin | Auto | `AdminCannotDeleteCentersTests` | Delete refused | Pass (CI) |
+| TC-2.3-04 | Archive asks for confirmation | Manual | On Edit center, click Archive center | Browser asks to confirm; Cancel keeps it | ✏️ |
+
+## US-2.6 Find nearby centers
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.6-01 | List sorted by distance from the pin | Auto | `test_centers_are_sorted_by_distance_from_the_pin`, `test_without_a_pin_distances_are_from_central_karachi`, `test_only_the_nearest_20_are_listed`, `DistanceTests` | Nearest first | Pass (CI) |
+| TC-2.6-02 | Each center shows status, amenities, hours and distance | Auto | `test_each_center_shows_status_amenities_hours_and_distance` | All shown | Pass (CI) |
+| TC-2.6-03 | Bad or outside-Karachi pin falls back safely | Auto | `test_a_bad_or_outside_karachi_pin_falls_back_to_central_karachi` | Page loads from central Karachi | Pass (CI) |
+| TC-2.6-04 | Guests and workers can open it; linked from home and sidebar | Auto | `test_guests_can_open_the_page`, `test_workers_can_open_the_page`, `test_signed_in_sidebar_links_here`, `test_worker_and_guest_home_pages_link_here` | 200; links present | Pass (CI) |
+| TC-2.6-05 | Tap the map to move the pin | Manual | With 5 approved centers, tap the map near one center | Page reloads with that center first | Pass (17 Nov, local, desktop) |
+| TC-2.6-06 | Map and list on a phone | Manual | Open the page in device mode | Map above the list; text and buttons readable | Pass (17 Nov, local) |
+| TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | ✏️ |
+
+## US-3.1 Manage risk zones
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-3.1-01 | Admin creates and edits a circle zone | Auto | `test_admin_can_create_a_circle_zone`, `test_admin_can_edit_zone`, `test_edit_page_shows_existing_center_and_radius`, `test_create_page_has_the_map_and_a_default_radius` | Zone saved with center and radius | Pass (CI) |
+| TC-3.1-02 | Zone validation | Auto | `test_zone_needs_a_center`, `test_radius_is_required`, `test_radius_cannot_be_too_small_or_too_large`, `test_center_must_be_a_real_place_on_earth`, `test_cannot_set_severity_from_the_form` | Bad input rejected | Pass (CI) |
+| TC-3.1-03 | Overlapping zones are flagged | Auto | `OverlapTests`, `test_overlapping_zone_is_saved_with_a_warning`, `test_separate_zone_gets_no_warning`, `test_editing_a_zone_into_an_overlap_warns`, `test_list_flags_overlapping_zones` | Warning shown; zone still saved | Pass (CI) |
+| TC-3.1-04 | Archiving keeps the record | Auto | `RiskZoneArchiveTests`, `AdminCannotDeleteZonesTests` | Hidden from list; row kept; no delete | Pass (CI) |
+| TC-3.1-05 | Zone list shows severity and radius | Auto | `test_list_shows_current_severity_and_radius` | Shown | Pass (CI) |
+| TC-3.1-06 | Only admins | Auto | `RiskZonePermissionTests.test_non_admins_get_403_everywhere` | 403 for others | Pass (CI) |
+| TC-3.1-07 | Draw a zone on the map | Manual | As admin, New zone → click the map → set radius → save; add a second zone next to it | Circle shown; overlap warning on the second | ✏️ |
+
+## US-3.2 Ingest weather data
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-3.2-01 | Heat index computed correctly | Auto | `HeatIndexTests` (4 tests, checked against the US weather service table) | Values within 1 °C | Pass (CI) |
+| TC-3.2-02 | Reading stored per zone, from the zone's center point | Auto | `test_reads_temperature_and_humidity`, `test_reading_is_stored_with_heat_index`, `test_the_circle_center_is_the_query_point` | Temperature, humidity and heat index saved | Pass (CI) |
+| TC-3.2-03 | Failed fetch is logged and the last reading kept | Auto | `test_network_failure_raises_weather_error`, `test_garbage_response_raises_weather_error`, `test_missing_fields_raise_weather_error`, `test_unrealistic_reading_is_rejected`, `test_failure_keeps_the_last_reading`, `test_failed_refresh_is_logged_and_keeps_the_last_reading` | Old reading stays; error logged | Pass (CI) |
+| TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
+| TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
+| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | ✏️ |
+| TC-3.2-07 | Runs every hour on the live site | Manual | Not built yet (Trello item 4) | — | Not built |
+
+## Layout and navigation
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-UI-01 | Every page uses the theme and Bootstrap | Auto | `BaseLayoutTests.test_pages_load_bootstrap_and_theme`, `FormStylingTests` | Styled pages and form errors | Pass (CI) |
+| TC-UI-02 | Sidebar for signed-in users only; current page marked | Auto | `test_guest_gets_no_sidebar_or_logout`, `test_signed_in_user_gets_sidebar_with_logout`, `test_current_page_is_marked_in_sidebar`, `test_top_bar_shows_name_and_role` | As described | Pass (CI) |
+| TC-UI-03 | Map tiles aren't blocked | Auto | `test_map_tiles_are_sent_the_site_address` | Referrer-Policy header set | Pass (CI) |
+
+## Deployment smoke tests (live site)
+
+https://safecity-yvcu.onrender.com/
+
+| ID | Test case | Steps | Expected | Result |
+|---|---|---|---|---|
+| DEP-01 | Main pages load | Open /, /accounts/login/, /accounts/register/, /cooling-points/nearby/, /admin/login/ | All load (200) | Pass (18 Nov) |
+| DEP-02 | HTTPS only | Open http://safecity-yvcu.onrender.com/ | Redirects to https:// | Pass (18 Nov) |
+| DEP-03 | Debug mode is off | Open a page that doesn't exist | Plain 404, no Django debug page | Pass (18 Nov) |
+| DEP-04 | Static files and map tiles load | Open Nearby centers | Styled page; map shows Karachi | Pass (18 Nov) |
+| DEP-05 | Protected pages need login | Open /risk-zones/ as a guest | Sent to the login page | Pass (18 Nov) |
+| DEP-06 | Admin account works | Log in as admin on the live site | Pending centers and Risk zones in the sidebar | ✏️ |
+| DEP-07 | Demo flow | Register a center as a volunteer → admin approves → it shows on Nearby centers → admin creates a zone → Refresh weather | Each step works | ✏️ |
