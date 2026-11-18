@@ -1,17 +1,24 @@
-from django.contrib.auth.forms import UserCreationForm
 from django import forms
-from django.contrib.auth import get_user_model
-User = get_user_model()
 
 
-class CustomUserCreationForm(UserCreationForm):
-    class Meta:
-        model = User 
-        fields = ("username", "email", "phone", "work_area", "role")
+class BootstrapFormMixin:
+    """Gives each widget its Bootstrap 5 class and marks fields that failed validation."""
 
-    ROLE_CHOICES = [
-        ("worker", "Worker"),
-        ("volunteer", "Volunteer"),
-    ]
-    
-    role = forms.ChoiceField(choices=ROLE_CHOICES)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            widget = field.widget
+            if isinstance(widget, (forms.CheckboxInput, forms.RadioSelect, forms.CheckboxSelectMultiple)):
+                css_class = "form-check-input"
+            elif isinstance(widget, forms.Select):
+                css_class = "form-select"
+            else:
+                css_class = "form-control"
+            widget.attrs["class"] = f"{widget.attrs.get('class', '')} {css_class}".strip()
+
+    def full_clean(self):
+        super().full_clean()
+        for name in self.errors:
+            if name in self.fields:
+                widget = self.fields[name].widget
+                widget.attrs["class"] = f"{widget.attrs.get('class', '')} is-invalid".strip()

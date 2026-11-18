@@ -1,27 +1,11 @@
-from django.shortcuts import render, redirect
-from .forms import CustomUserCreationForm
-from django.http import HttpResponse, HttpResponseForbidden
-from django.contrib.auth.decorators import login_required
-from .decorators import role_required
+from django.shortcuts import render
 
-# Create your views here.
+from cooling_points.models import CoolingCenter
+
+
 def home(request):
-    return render(request, "core/home.html")
-
-def register(request):
-    if request.method == "POST":
-        form = CustomUserCreationForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return redirect("accounts:login")
-    else:
-        form = CustomUserCreationForm()
-    return render(request, "core/register.html", {"form": form})
-
-@login_required 
-def protected_page(request):
-    return HttpResponse("Welcome to the protected page!")
-
-@role_required("volunteer")
-def volunteer_view(request):
-        return HttpResponse("Welcome")
+    context = {}
+    if request.user.is_authenticated and request.user.role == "volunteer":
+        # US-2.2: volunteers see admin decisions on their own and their organization's centers.
+        context["recent_decisions"] = CoolingCenter.objects.recent_decisions_for(request.user)
+    return render(request, "core/home.html", context)

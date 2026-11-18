@@ -1,18 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>SafeCity | Login</title>
-</head>
-<body>
-    <h1>Login to SafeCity</h1>
+{% extends "core/auth_base.html" %}
 
-    <form method="POST">
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+    <h1>Log in</h1>
+
+    <form method="post" novalidate>
         {% csrf_token %}
-
-        {{ form.as_p }}
-
-        <button type="submit">Login</button>
+        {% include "core/partials/form_errors.html" %}
+        {% for field in form %}
+            {% include "core/partials/field.html" %}
+        {% endfor %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Log in</button>
     </form>
-</body>
-</html>
+    <p class="text-center mt-3 mb-0"><a href="{% url 'accounts:password_reset' %}">Forgot your password?</a></p>
+{% endblock %}
+
+{% block below_card %}
+    <p class="sc-auth-switch">New here? <a href="{% url 'accounts:register' %}">Create an account</a></p>
+{% endblock %}

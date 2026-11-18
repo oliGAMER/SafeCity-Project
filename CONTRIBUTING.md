@@ -89,7 +89,7 @@ Open it when the story meets all of its acceptance criteria.
 
 ### 8. Merge
 - The **reviewer** merges, never the author.
-- Delete the branch after merging (GitHub shows a button).
+- Keep the branch after merging, so each story's history stays visible. Don't click GitHub's "Delete branch" button.
 
 ### 9. Wrap up
 - Move the card to **Done** with the PR link.

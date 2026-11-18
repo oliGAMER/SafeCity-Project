@@ -1,30 +1,70 @@
-{% extends 'core/base.html' %}
+{% extends "core/base.html" %}
+
+{% block title %}My centers{% endblock %}
 
 {% block content %}
-  <h1>My Cooling Centers</h1>
-
-  {% if my_centers %}
-    <div class="center-list">
-      {% for center in my_centers %}
-        <div class="center-card">
-          <h2>{{ center.name }}</h2>
-          <p><strong>Address:</strong> {{ center.address }}</p>
-          <p><strong>Capacity:</strong> {{ center.capacity }}</p>
-          <p><strong>Approval Status:</strong> {{ center.get_approval_status_display }}</p>
-          <p><strong>Operational Status:</strong> {{ center.get_status_display }}</p>
-          <a href="{% url 'cooling_points:edit_cooling_center' center.id %}"> Edit Center </a>
-          <form
-                method="POST"
-                action="{% url 'cooling_points:archive_cooling_center' center.id %}"
-                onsubmit="return confirm('Are you sure you want to archive this cooling center?');"
-            >
-                {% csrf_token %}
-                <button type="submit">Archive Center</button>
-          </form>
+    <div class="sc-page-header">
+        <div>
+            <h1>My centers</h1>
+            <p>Cooling centers you registered. New ones stay pending until an admin approves them.</p>
         </div>
-      {% endfor %}
+        <a class="btn btn-primary" href="{% url 'cooling_points:register_cooling_center' %}">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>Register a center
+        </a>
     </div>
-  {% else %}
-    <p>You currently have no active cooling centers assigned or submitted.</p>
-  {% endif %}
+
+    <div class="sc-panel">
+    {% if my_centers %}
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Center</th>
+                        <th scope="col">People inside</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Approval</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for center in my_centers %}
+                    <tr>
+                        <td>
+                            <strong>{{ center.name }}</strong>
+                            <span class="sc-cell-sub">{{ center.address }}</span>
+                        </td>
+                        <td class="sc-num">{{ center.current_occupancy }} / {{ center.capacity }}</td>
+                        <td><span class="sc-badge sc-badge--{{ center.status }}">{{ center.get_status_display }}</span></td>
+                        <td>
+                            <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
+                            {% if center.review_reason %}<span class="sc-cell-sub">{{ center.review_reason }}</span>{% endif %}
+                        </td>
+                        <td>
+                            <div class="sc-actions justify-content-end">
+                                <a class="btn btn-sm btn-outline-dark" href="{% url 'cooling_points:edit_cooling_center' center.id %}">
+                                    Edit<span class="visually-hidden"> {{ center.name }}</span>
+                                </a>
+                                <form method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}"
+                                      onsubmit="return confirm('Archive {{ center.name|escapejs }}? Workers will no longer see it.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        Archive<span class="visually-hidden"> {{ center.name }}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="sc-empty">
+            <i class="bi bi-buildings" aria-hidden="true"></i>
+            <h2>No cooling centers yet</h2>
+            <p>Register the place you run so workers nearby can find shade and water.</p>
+            <a class="btn btn-primary" href="{% url 'cooling_points:register_cooling_center' %}">Register a center</a>
+        </div>
+    {% endif %}
+    </div>
 {% endblock %}

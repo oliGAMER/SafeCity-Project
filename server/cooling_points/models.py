@@ -1,8 +1,39 @@
+from datetime import timedelta
+
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
-# Create your models here.
+
+# A rectangle around Karachi Division. Centers must be pinned inside it (US-2.1).
+KARACHI_BOUNDS = {"south": 24.75, "north": 25.65, "west": 66.65, "east": 67.60}
+
+
+def is_in_karachi(latitude, longitude):
+    b = KARACHI_BOUNDS
+    return b["south"] <= float(latitude) <= b["north"] and b["west"] <= float(longitude) <= b["east"]
+
+
+class CoolingCenterQuerySet(models.QuerySet):
+    def public(self):
+        """The one rule for what workers can see (US-2.2): approved and not archived.
+
+        The public map (US-2.6) and dispatch (US-4.2) should start from this
+        instead of writing their own filter.
+        """
+        return self.filter(approval_status="approved", is_archived=False)
+
+    def recent_decisions_for(self, user, days=7):
+        """Centers an admin approved or rejected in the last `days` days that this
+        volunteer should hear about: their own, and their organization's (US-2.2)."""
+        theirs = models.Q(manager=user)
+        if user.organization_id:
+            theirs |= models.Q(organization_id=user.organization_id)
+        since = timezone.now() - timedelta(days=days)
+        return self.filter(theirs, reviewed_at__gte=since, is_archived=False).order_by("-reviewed_at")
+
+
 class CoolingCenter(models.Model):
     STATUS_CHOICES = [
         ("open", "Open"),
@@ -14,28 +45,67 @@ class CoolingCenter(models.Model):
         ("approved", "Approved"),
         ("rejected", "Rejected"),
     ]
+    # The checkboxes on the register form; saved into `amenities` as "Water, Shade, ...".
+    AMENITY_CHOICES = [
+        ("water", "Water"),
+        ("shade", "Shade"),
+        ("seating", "Seating"),
+        ("fans", "Fans"),
+        ("washroom", "Washroom"),
+        ("first_aid", "First aid"),
+    ]
     name = models.CharField(max_length=100)
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="cooling_centers"
     )
+    # The organization of the volunteer who registered it (ERD: organization runs centers).
+    # Who can edit a center still depends on `manager`.
+    organization = models.ForeignKey(
+        "accounts.Organization",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="centers",
+    )
     address = models.CharField(max_length=255)
     capacity = models.PositiveIntegerField()
     current_occupancy = models.PositiveIntegerField(default=0)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, validators=[MinValueValidator(-90), MaxValueValidator(90)])
     longitude = models.DecimalField(max_digits=9, decimal_places=6, validators=[MinValueValidator(-180), MaxValueValidator(180)])
-    amenities = models.TextField(blank=True)
+    operating_hours = models.CharField(max_length=100, blank=True)  # e.g. "9:00 am - 7:00 pm"
+    amenities = models.TextField(blank=True)  # e.g. "Water, Shade, Seating"
     is_archived = models.BooleanField(default=False)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="closed") # status of cooling center 
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="closed") # status of cooling center
     approval_status = models.CharField(max_length=10, choices=APPROVAL_CHOICES, default="pending") # approval of admin
+    # Set when an admin approves or rejects the center (US-2.2); the organization sees the reason.
+    review_reason = models.TextField(blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    objects = CoolingCenterQuerySet.as_manager()
 
     def clean(self):
         super().clean() # clean inherited stuff
-        if self.current_occupancy > self.capacity:
-            raise ValidationError({
-                "capacity": "Capacity cannot be lower than current occupancy."
-            })
+        errors = {}
+        # Skip a check when its field is empty; the form already reports that.
+        if self.capacity is not None and self.current_occupancy > self.capacity:
+            errors["capacity"] = "Capacity cannot be lower than current occupancy."
+        if (
+            self.latitude is not None
+            and self.longitude is not None
+            and not is_in_karachi(self.latitude, self.longitude)
+        ):
+            errors["latitude"] = "The pin must be inside Karachi. Place it inside the outlined area on the map."
+        if errors:
+            raise ValidationError(errors)
+
+    def record_decision(self, approval_status, reason):
+        """Approve or reject this center, keeping the admin's reason and the time."""
+        self.approval_status = approval_status
+        self.review_reason = reason
+        self.reviewed_at = timezone.now()
+        self.save(update_fields=["approval_status", "review_reason", "reviewed_at"])
 
     # for string representation of the obj
     def __str__(self):
@@ -51,4 +121,3 @@ class CoolingCenter(models.Model):
                 name="cooling_occupancy_lte_capacity"
             )
         ]
-        

@@ -1,38 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Register Cooling Center</title>
-</head>
-<body>
+{% extends "core/base.html" %}
 
-    <h1>Register a Cooling Center</h1>
+{% block title %}Register a cooling center{% endblock %}
+{% load static %}
+{# Wide page: form on the left, map on the right (wireframe 09). #}
+{% block extra_head %}{% include "core/partials/leaflet_css.html" %}{% endblock %}
 
-    <form method="POST">
-        {% csrf_token %}
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Register a cooling center</h1>
+            <p>An admin checks every new center before workers can see it.</p>
+        </div>
+    </div>
 
-        {{ form.non_field_errors }}
-
-        {% for field in form %}
-            <div>
-                <label for="{{ field.id_for_label }}">
-                    {{ field.label }}
-                </label>
-
-                {{ field }}
-
-                {% for error in field.errors %}
-                    <p style="color: red;">
-                        {{ error }}
-                    </p>
-                {% endfor %}
+    <div class="sc-panel">
+        <form method="post" class="sc-panel-body" novalidate>
+            {% csrf_token %}
+            {% include "cooling_points/partials/center_fields.html" %}
+            <div class="sc-form-actions">
+                <button type="submit" class="btn btn-primary">Submit for approval</button>
+                <a class="btn btn-outline-dark" href="{% url 'cooling_points:my_cooling_centers' %}">Cancel</a>
             </div>
-        {% endfor %}
+        </form>
+    </div>
+{% endblock %}
 
-        <button type="submit">
-            Register Center
-        </button>
-    </form>
-
-</body>
-</html>
+{% block extra_js %}
+    {% include "core/partials/leaflet_js.html" %}
+    <script src="{% static 'cooling_points/js/pin_picker.js' %}"></script>
+{% endblock %}

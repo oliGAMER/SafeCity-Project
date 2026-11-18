@@ -12,8 +12,13 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import pymysql
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+# Django's MySQL backend talks to the database through PyMySQL. It's pure Python,
+# so it installs on Render, which lacks the MySQL C libraries mysqlclient needs.
+pymysql.install_as_MySQLdb()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -65,7 +70,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'cooling_points',
     'core',
-    'accounts'
+    'accounts',
+    'risk_zones'
 ]
 
 MIDDLEWARE = [
@@ -111,6 +117,11 @@ DATABASES = {
     }
 }
 
+# Hosted MySQL (Aiven) only accepts encrypted connections. DB_SSL_CA is the path to
+# the provider's CA certificate; on Render it's a Secret File at /etc/secrets/ca.pem.
+if os.environ.get("DB_SSL_CA"):
+    DATABASES["default"]["OPTIONS"]["ssl"] = {"ca": os.environ["DB_SSL_CA"]}
+
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
@@ -143,6 +154,22 @@ USE_TZ = True
 
 LOGIN_REDIRECT_URL = "/"
 
+# Password reset links (US-1.3) work once and expire after 30 minutes.
+PASSWORD_RESET_TIMEOUT = 30 * 60
+
+# Email. With no EMAIL_HOST set, emails are printed in the runserver terminal
+# instead of being sent, so reset links still work locally.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "SafeCity <no-reply@safecity.local>"
+
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
@@ -162,8 +189,16 @@ if env_bool("DJANGO_HTTPS", False):
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
+# Tell other sites only which site a request came from (e.g. https://safecity.onrender.com),
+# never the page. OpenStreetMap blocks map tiles requested with no Referer at all, which is
+# what Django's default ("same-origin") gives, so every Leaflet map showed "Access blocked".
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = "accounts.User"
+
+# Log in with an email or phone number (see accounts/backends.py).
+AUTHENTICATION_BACKENDS = ["accounts.backends.EmailOrPhoneBackend"]

@@ -2,8 +2,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from core.decorators import role_required
+from core.geo import distance_km
 from .forms import CoolingCenterRegistrationForm
-from .models import CoolingCenter
+from .models import KARACHI_BOUNDS, CoolingCenter, is_in_karachi
 
 
 @role_required("volunteer")
@@ -16,6 +17,7 @@ def register_cooling_center(request):
             center = form.save(commit=False)
 
             center.manager = request.user
+            center.organization = request.user.organization  # None if they have none
             center.approval_status = "pending"
             center.status = "closed"
             center.current_occupancy = 0
@@ -28,7 +30,7 @@ def register_cooling_center(request):
                 "Cooling center submitted for approval."
             )
 
-            return redirect("/")
+            return redirect("cooling_points:my_cooling_centers")
 
     else:
         form = CoolingCenterRegistrationForm()
@@ -39,12 +41,17 @@ def register_cooling_center(request):
         {"form": form}
     )
 
+def review_reason(request):
+    """The admin's reason from the pending queue (optional to approve, required to reject)."""
+    return request.POST.get("reason", "").strip()[:500]
+
+
 @role_required("admin")
 def pending_cooling_centers(request):
     pending_centers = CoolingCenter.objects.filter(
         approval_status="pending",
         is_archived=False
-    ).order_by("id")
+    ).select_related("manager__organization", "organization").order_by("id")
 
     context = {
         "pending_centers":pending_centers
@@ -65,8 +72,8 @@ def approve_cooling_center(request, center_id):
         approval_status="pending",
         is_archived=False
     )
-    center.approval_status="approved"
-    center.save(update_fields=["approval_status"])
+    center.record_decision("approved", review_reason(request))
+    messages.success(request, f"{center.name} approved.")
     return redirect("cooling_points:pending_cooling_centers")
 
 @role_required("admin")
@@ -78,8 +85,12 @@ def reject_cooling_center(request, center_id):
         approval_status="pending",
         is_archived=False
     )
-    center.approval_status = "rejected"
-    center.save(update_fields=["approval_status"])
+    reason = review_reason(request)
+    if not reason:
+        messages.error(request, f"Give a reason for rejecting {center.name}. The organization will see it.")
+        return redirect("cooling_points:pending_cooling_centers")
+    center.record_decision("rejected", reason)
+    messages.success(request, f"{center.name} rejected.")
     return redirect("cooling_points:pending_cooling_centers")
 
 @role_required("volunteer")
@@ -113,6 +124,7 @@ def edit_cooling_center(request,center_id):
         form = CoolingCenterRegistrationForm(request.POST, instance=center)
         if form.is_valid():
             form.save()
+            messages.success(request, "Changes saved.")
             return redirect("cooling_points:my_cooling_centers")
     else:
         form = CoolingCenterRegistrationForm(instance=center)
@@ -130,4 +142,43 @@ def archive_cooling_center(request,center_id):
     )
     center.is_archived = True
     center.save(update_fields=["is_archived"])
+    messages.success(request, f"{center.name} archived.")
     return redirect("cooling_points:my_cooling_centers")
+
+
+# Where the nearby map starts when we don't know where the user is (central Karachi).
+KARACHI_CENTER = (24.8607, 67.0011)
+# The list shows the closest centers only, so it stays short on a phone.
+NEARBY_LIMIT = 20
+
+
+def location_from(request):
+    """The point in the URL (?lat=...&lng=...), or None if it's missing, unreadable or outside Karachi."""
+    try:
+        lat = float(request.GET["lat"])
+        lng = float(request.GET["lng"])
+    except (KeyError, ValueError):
+        return None
+    return (lat, lng) if is_in_karachi(lat, lng) else None
+
+
+def nearby_cooling_centers(request):
+    """Find nearby centers (US-2.6). Open to everyone, including guests without an account.
+
+    Starts from CoolingCenter.objects.public(), so only approved, non-archived
+    centers appear (US-2.2, US-2.3).
+    """
+    location = location_from(request)
+    origin = location or KARACHI_CENTER
+    centers = list(CoolingCenter.objects.public())
+    for center in centers:
+        center.distance_km = distance_km(origin[0], origin[1], center.latitude, center.longitude)
+    centers.sort(key=lambda center: center.distance_km)
+
+    context = {
+        "centers": centers[:NEARBY_LIMIT],
+        "origin": origin,
+        "has_location": location is not None,
+        "karachi_bounds": KARACHI_BOUNDS,
+    }
+    return render(request, "cooling_points/nearby.html", context)
