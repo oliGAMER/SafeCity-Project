@@ -70,7 +70,7 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.1-01 | Form has name, address, pin, hours and amenities | Auto | `RegisterCenterFormTests.test_form_has_hours_amenities_and_map`, `test_hours_are_required` | All fields present; hours required | Pass (CI) |
 | TC-2.1-02 | New center is saved as pending and closed | Auto | `test_volunteer_can_register_center`, `test_submission_saves_hours_amenities_and_organization_as_pending`, `test_volunteer_cannot_set_approval_or_manager` | Pending, owned by the volunteer | Pass (CI) |
 | TC-2.1-03 | Pin must be inside Karachi | Auto | `test_pin_outside_karachi_is_rejected`, `test_karachi_check_also_applies_outside_the_form` | Error; not saved | Pass (CI) |
-| TC-2.1-04 | Pick the location on the map | Manual | As a volunteer, open Register a center; click the map, drag the pin | Lat/long boxes fill in; map tiles show Karachi | ✏️ |
+| TC-2.1-04 | Pick the location on the map | Manual | As a volunteer, open Register a center; click the map, drag the pin | Lat/long boxes fill in; map tiles show Karachi | Pass (18 Nov, live) |
 
 ## US-2.2 Admin verification
 
@@ -88,7 +88,7 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.3-01 | Edits are saved and shown | Auto | `test_volunteer_can_edit_own_center`, `test_edit_page_ticks_saved_amenities` | Changes shown on My centers | Pass (CI) |
 | TC-2.3-02 | Archive keeps the record and hides the center | Auto | `test_volunteer_can_archive_own_center`, `test_archive_requires_post`, `NearbyCentersTests.test_only_approved_unarchived_centers_are_listed` | Row kept; not on the map | Pass (CI) |
 | TC-2.3-03 | Centers can't be deleted, even in Django admin | Auto | `AdminCannotDeleteCentersTests` | Delete refused | Pass (CI) |
-| TC-2.3-04 | Archive asks for confirmation | Manual | On Edit center, click Archive center | Browser asks to confirm; Cancel keeps it | ✏️ |
+| TC-2.3-04 | Archive asks for confirmation | Manual | On Edit center, click Archive center | Browser asks to confirm; Cancel keeps it | Pass (18 Nov, live) |
 
 ## US-2.6 Find nearby centers
 
@@ -112,7 +112,7 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-3.1-04 | Archiving keeps the record | Auto | `RiskZoneArchiveTests`, `AdminCannotDeleteZonesTests` | Hidden from list; row kept; no delete | Pass (CI) |
 | TC-3.1-05 | Zone list shows severity and radius | Auto | `test_list_shows_current_severity_and_radius` | Shown | Pass (CI) |
 | TC-3.1-06 | Only admins | Auto | `RiskZonePermissionTests.test_non_admins_get_403_everywhere` | 403 for others | Pass (CI) |
-| TC-3.1-07 | Draw a zone on the map | Manual | As admin, New zone → click the map → set radius → save; add a second zone next to it | Circle shown; overlap warning on the second | ✏️ |
+| TC-3.1-07 | Draw a zone on the map | Manual | As admin, New zone → click the map → set radius → save; add a second zone next to it | Circle shown; overlap warning on the second | Pass (18 Nov, live): Saddar zone drawn, overlap warning with the existing Cantt zone; Korangi saved with no warning |
 
 ## US-3.2 Ingest weather data
 
@@ -123,7 +123,7 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-3.2-03 | Failed fetch is logged and the last reading kept | Auto | `test_network_failure_raises_weather_error`, `test_garbage_response_raises_weather_error`, `test_missing_fields_raise_weather_error`, `test_unrealistic_reading_is_rejected`, `test_failure_keeps_the_last_reading`, `test_failed_refresh_is_logged_and_keeps_the_last_reading` | Old reading stays; error logged | Pass (CI) |
 | TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
 | TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
-| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | ✏️ |
+| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed |
 | TC-3.2-07 | Runs every hour on the live site | Manual | Not built yet (Trello item 4) | — | Not built |
 
 ## Layout and navigation
@@ -145,5 +145,5 @@ https://safecity-yvcu.onrender.com/
 | DEP-03 | Debug mode is off | Open a page that doesn't exist | Plain 404, no Django debug page | Pass (18 Nov) |
 | DEP-04 | Static files and map tiles load | Open Nearby centers | Styled page; map shows Karachi | Pass (18 Nov) |
 | DEP-05 | Protected pages need login | Open /risk-zones/ as a guest | Sent to the login page | Pass (18 Nov) |
-| DEP-06 | Admin account works | Log in as admin on the live site | Pending centers and Risk zones in the sidebar | ✏️ |
-| DEP-07 | Demo flow | Register a center as a volunteer → admin approves → it shows on Nearby centers → admin creates a zone → Refresh weather | Each step works | ✏️ |
+| DEP-06 | Admin account works | Log in as admin on the live site | Pending centers and Risk zones in the sidebar | Pass (18 Nov) |
+| DEP-07 | Demo flow | Register a center as a volunteer → admin approves → it shows on Nearby centers → admin creates a zone → Refresh weather | Each step works | **Fail** at the weather step (18 Nov): registration, approval and Nearby centers work; Refresh weather fails as in TC-3.2-06 |
