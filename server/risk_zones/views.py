@@ -5,12 +5,28 @@ from django.views.decorators.http import require_POST
 from core.decorators import role_required
 
 from .forms import RiskZoneForm
+from .geo import find_overlaps
 from .models import RiskZone
+
+
+def warn_if_overlapping(request, zone):
+    """Flag a saved zone whose circle intersects another active zone (it is still saved)."""
+    active = RiskZone.objects.filter(is_archived=False)
+    others = find_overlaps(active).get(zone.pk, [])
+    if others:
+        names = ", ".join(other.name for other in others)
+        messages.warning(
+            request,
+            f"{zone.name} overlaps with {names}. Check that the zones are meant to cover the same area.",
+        )
 
 
 @role_required("admin")
 def zone_list(request):
-    zones = RiskZone.objects.filter(is_archived=False).order_by("name")
+    zones = list(RiskZone.objects.filter(is_archived=False).order_by("name"))
+    overlaps = find_overlaps(zones)
+    for zone in zones:
+        zone.overlaps = overlaps[zone.pk]
     return render(request, "risk_zones/zone_list.html", {"zones": zones})
 
 
@@ -21,6 +37,7 @@ def create_zone(request):
         if form.is_valid():
             zone = form.save()
             messages.success(request, f"{zone.name} created.")
+            warn_if_overlapping(request, zone)
             return redirect("risk_zones:zone_list")
     else:
         form = RiskZoneForm()
@@ -33,8 +50,9 @@ def edit_zone(request, zone_id):
     if request.method == "POST":
         form = RiskZoneForm(request.POST, instance=zone)
         if form.is_valid():
-            form.save()
+            zone = form.save()
             messages.success(request, "Changes saved.")
+            warn_if_overlapping(request, zone)
             return redirect("risk_zones:zone_list")
     else:
         form = RiskZoneForm(instance=zone)

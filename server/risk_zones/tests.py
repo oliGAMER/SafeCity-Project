@@ -1,10 +1,30 @@
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
+from .geo import distance_meters, find_overlaps, zones_overlap
 from .models import RiskZone
 
-TRIANGLE = [[24.86, 67.00], [24.87, 67.02], [24.85, 67.03]]
+
+def make_zone(name="Lyari", lat="24.860000", lng="67.000000", radius=1000, **extra):
+    return RiskZone.objects.create(
+        name=name,
+        center_latitude=Decimal(lat),
+        center_longitude=Decimal(lng),
+        radius_meters=radius,
+        **extra,
+    )
+
+
+def zone_data(name="Korangi", lat="24.8", lng="67.1", radius="1500"):
+    return {
+        "name": name,
+        "center_latitude": lat,
+        "center_longitude": lng,
+        "radius_meters": radius,
+    }
 
 
 class RiskZoneTestBase(TestCase):
@@ -20,7 +40,43 @@ class RiskZoneTestBase(TestCase):
         self.worker = User.objects.create_user(
             username="zone_worker", password="TestPass123!", role="worker"
         )
-        self.zone = RiskZone.objects.create(name="Lyari", boundary=TRIANGLE)
+        self.zone = make_zone()
+
+
+class GeoTests(SimpleTestCase):
+
+    def test_one_degree_of_latitude_is_about_111_km(self):
+        self.assertAlmostEqual(distance_meters(0, 0, 1, 0), 111195, delta=200)
+
+    def test_same_point_is_zero_distance(self):
+        self.assertAlmostEqual(distance_meters(24.86, 67.0, 24.86, 67.0), 0, places=3)
+
+
+class OverlapTests(TestCase):
+
+    def test_close_circles_overlap(self):
+        a = make_zone("A", "24.860000", "67.000000", 1000)
+        b = make_zone("B", "24.865000", "67.000000", 1000)  # about 556 m away
+        self.assertTrue(zones_overlap(a, b))
+
+    def test_far_circles_do_not_overlap(self):
+        a = make_zone("A", "24.860000", "67.000000", 1000)
+        b = make_zone("B", "25.500000", "67.000000", 1000)
+        self.assertFalse(zones_overlap(a, b))
+
+    def test_a_circle_inside_another_counts_as_overlap(self):
+        big = make_zone("Big", radius=5000)
+        small = make_zone("Small", "24.861000", "67.001000", 200)
+        self.assertTrue(zones_overlap(big, small))
+
+    def test_find_overlaps_lists_both_sides(self):
+        a = make_zone("A", "24.860000", "67.000000", 1000)
+        b = make_zone("B", "24.865000", "67.000000", 1000)
+        c = make_zone("C", "25.500000", "67.000000", 1000)
+        result = find_overlaps([a, b, c])
+        self.assertEqual(result[a.pk], [b])
+        self.assertEqual(result[b.pk], [a])
+        self.assertEqual(result[c.pk], [])
 
 
 class RiskZonePermissionTests(RiskZoneTestBase):
@@ -48,6 +104,26 @@ class RiskZonePermissionTests(RiskZoneTestBase):
         self.assertFalse(self.zone.is_archived)
 
 
+class RiskZoneListTests(RiskZoneTestBase):
+
+    def test_list_shows_current_severity_and_radius(self):
+        make_zone("Hot zone", "25.500000", "67.000000", 2500, current_severity="warning")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("risk_zones:zone_list"))
+        self.assertContains(response, "Hot zone")
+        self.assertContains(response, "Warning")
+        self.assertContains(response, "2500 m")
+
+    def test_list_flags_overlapping_zones(self):
+        make_zone("Korangi", "24.865000", "67.000000", 1000)
+        make_zone("Faraway", "25.500000", "67.000000", 1000)
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("risk_zones:zone_list"))
+        self.assertContains(response, "Overlaps with Korangi")
+        self.assertContains(response, "Overlaps with Lyari")
+        self.assertNotContains(response, "Overlaps with Faraway")
+
+
 class RiskZoneCreateEditTests(RiskZoneTestBase):
 
     def setUp(self):
@@ -55,53 +131,82 @@ class RiskZoneCreateEditTests(RiskZoneTestBase):
         self.client.force_login(self.admin_user)
         self.create_url = reverse("risk_zones:create_zone")
 
-    def test_admin_can_create_zone(self):
-        data = {"name": "Korangi", "boundary": '[[24.8,67.1],[24.9,67.2],[24.8,67.3]]'}
-        response = self.client.post(self.create_url, data, follow=True)
+    def test_admin_can_create_a_circle_zone(self):
+        response = self.client.post(self.create_url, zone_data(), follow=True)
         self.assertRedirects(response, reverse("risk_zones:zone_list"))
         self.assertContains(response, "Korangi created.")
         zone = RiskZone.objects.get(name="Korangi")
+        self.assertEqual(zone.center_latitude, Decimal("24.8"))
+        self.assertEqual(zone.center_longitude, Decimal("67.1"))
+        self.assertEqual(zone.radius_meters, 1500)
         self.assertEqual(zone.current_severity, "none")
         self.assertFalse(zone.is_archived)
 
-    def test_zone_needs_at_least_three_points(self):
-        data = {"name": "Tiny", "boundary": "[[24.8,67.1],[24.9,67.2]]"}
-        response = self.client.post(self.create_url, data)
-        self.assertContains(response, "Draw at least 3 points.")
-        self.assertFalse(RiskZone.objects.filter(name="Tiny").exists())
+    def test_create_page_has_the_map_and_a_default_radius(self):
+        response = self.client.get(self.create_url)
+        self.assertContains(response, 'id="map"')
+        self.assertContains(response, 'value="1000"')
 
-    def test_zone_needs_a_boundary(self):
-        response = self.client.post(self.create_url, {"name": "Empty", "boundary": ""})
-        self.assertContains(response, "Draw the zone on the map.")
-        self.assertFalse(RiskZone.objects.filter(name="Empty").exists())
-
-    def test_out_of_range_point_is_rejected(self):
-        data = {"name": "Bad", "boundary": "[[124.8,67.1],[24.9,67.2],[24.8,67.3]]"}
+    def test_zone_needs_a_center(self):
+        data = zone_data(lat="", lng="")
         response = self.client.post(self.create_url, data)
-        self.assertContains(response, "invalid point")
-        self.assertFalse(RiskZone.objects.filter(name="Bad").exists())
+        self.assertContains(response, "Click the zone&#x27;s center on the map.")
+        self.assertFalse(RiskZone.objects.filter(name="Korangi").exists())
+
+    def test_radius_is_required(self):
+        response = self.client.post(self.create_url, zone_data(radius=""))
+        self.assertContains(response, "This field is required.")
+        self.assertFalse(RiskZone.objects.filter(name="Korangi").exists())
+
+    def test_radius_cannot_be_too_small_or_too_large(self):
+        for radius, message in (("50", "greater than or equal to 100"), ("30000", "less than or equal to 25000")):
+            with self.subTest(radius=radius):
+                response = self.client.post(self.create_url, zone_data(radius=radius))
+                self.assertContains(response, message)
+        self.assertFalse(RiskZone.objects.filter(name="Korangi").exists())
+
+    def test_center_must_be_a_real_place_on_earth(self):
+        response = self.client.post(self.create_url, zone_data(lat="124.8"))
+        self.assertContains(response, "less than or equal to 90")
+        self.assertFalse(RiskZone.objects.filter(name="Korangi").exists())
 
     def test_cannot_set_severity_from_the_form(self):
-        data = {
-            "name": "Sneaky",
-            "boundary": "[[24.8,67.1],[24.9,67.2],[24.8,67.3]]",
-            "current_severity": "emergency",
-        }
+        data = {**zone_data("Sneaky"), "current_severity": "emergency"}
         self.client.post(self.create_url, data)
         self.assertEqual(RiskZone.objects.get(name="Sneaky").current_severity, "none")
 
+    def test_overlapping_zone_is_saved_with_a_warning(self):
+        data = zone_data("Korangi", lat="24.865000", lng="67.000000", radius="1000")
+        response = self.client.post(self.create_url, data, follow=True)
+        self.assertTrue(RiskZone.objects.filter(name="Korangi").exists())
+        self.assertContains(response, "Korangi overlaps with Lyari")
+
+    def test_separate_zone_gets_no_warning(self):
+        response = self.client.post(self.create_url, zone_data(), follow=True)
+        self.assertNotContains(response, "overlaps with")
+
     def test_admin_can_edit_zone(self):
         url = reverse("risk_zones:edit_zone", args=[self.zone.id])
-        data = {"name": "Lyari East", "boundary": "[[24.8,67.1],[24.9,67.2],[24.8,67.3]]"}
+        data = zone_data("Lyari East", lat="24.9", lng="67.2", radius="2000")
         response = self.client.post(url, data)
         self.assertRedirects(response, reverse("risk_zones:zone_list"))
         self.zone.refresh_from_db()
         self.assertEqual(self.zone.name, "Lyari East")
-        self.assertEqual(self.zone.boundary[0], [24.8, 67.1])
+        self.assertEqual(self.zone.radius_meters, 2000)
+        self.assertEqual(self.zone.center_latitude, Decimal("24.9"))
 
-    def test_edit_page_shows_existing_boundary(self):
+    def test_edit_page_shows_existing_center_and_radius(self):
         response = self.client.get(reverse("risk_zones:edit_zone", args=[self.zone.id]))
-        self.assertContains(response, "24.86")
+        self.assertContains(response, "24.860000")
+        self.assertContains(response, "67.000000")
+        self.assertContains(response, 'value="1000"')
+
+    def test_editing_a_zone_into_an_overlap_warns(self):
+        make_zone("Korangi", "25.500000", "67.000000", 1000)
+        url = reverse("risk_zones:edit_zone", args=[self.zone.id])
+        data = zone_data("Lyari", lat="25.500000", lng="67.000000", radius="1000")
+        response = self.client.post(url, data, follow=True)
+        self.assertContains(response, "Lyari overlaps with Korangi")
 
 
 class RiskZoneArchiveTests(RiskZoneTestBase):
@@ -122,6 +227,12 @@ class RiskZoneArchiveTests(RiskZoneTestBase):
         self.client.post(self.archive_url)
         response = self.client.get(reverse("risk_zones:zone_list"))
         self.assertNotIn(self.zone, response.context["zones"])
+
+    def test_archived_zone_no_longer_counts_as_an_overlap(self):
+        make_zone("Korangi", "24.865000", "67.000000", 1000)
+        self.client.post(self.archive_url)
+        response = self.client.get(reverse("risk_zones:zone_list"))
+        self.assertNotContains(response, "Overlaps with")
 
     def test_archived_zone_cannot_be_edited_or_archived_again(self):
         self.client.post(self.archive_url)
