@@ -1,0 +1,84 @@
+{% extends "core/base.html" %}
+
+{% block title %}{% if zone %}Edit {{ zone.name }}{% else %}New risk zone{% endif %}{% endblock %}
+{% block page_class %}sc-page sc-page-narrow{% endblock %}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>{% if zone %}Edit {{ zone.name }}{% else %}New risk zone{% endif %}</h1>
+            <p>Name the zone, then outline it with the polygon tool at the top left of the map.</p>
+        </div>
+    </div>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+
+    <div class="sc-panel">
+        <form method="post" class="sc-panel-body" novalidate>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            </div>
+
+            {{ form.boundary }}
+            <div id="map" class="mb-2" style="height: 420px;"></div>
+            {% for error in form.boundary.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+
+            <div class="sc-form-actions">
+                <button type="submit" class="btn btn-primary">{% if zone %}Save changes{% else %}Create zone{% endif %}</button>
+                <a class="btn btn-outline-dark" href="{% url 'risk_zones:zone_list' %}">Cancel</a>
+                {% if zone %}
+                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push">
+                    <i class="bi bi-archive" aria-hidden="true"></i>Archive zone
+                </button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    {% if zone %}
+    <form id="archive-form" method="post" action="{% url 'risk_zones:archive_zone' zone.id %}"
+          onsubmit="return confirm('Archive {{ zone.name|escapejs }}? It will be hidden from the map.');">
+        {% csrf_token %}
+    </form>
+    {% endif %}
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+    <script>
+        const input = document.getElementById("{{ form.boundary.id_for_label }}");
+        const map = L.map("map").setView([24.8607, 67.0011], 11);  // Karachi
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    {attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+        const drawn = new L.FeatureGroup().addTo(map);
+
+        function sync() {
+            const layers = drawn.getLayers();
+            input.value = layers.length
+                ? JSON.stringify(layers[0].getLatLngs()[0].map(p => [p.lat, p.lng]))
+                : "";
+        }
+
+        if (input.value) {
+            try {
+                const poly = L.polygon(JSON.parse(input.value));
+                drawn.addLayer(poly);
+                map.fitBounds(poly.getBounds());
+            } catch (e) { input.value = ""; }
+        }
+
+        map.addControl(new L.Control.Draw({
+            edit: {featureGroup: drawn},
+            draw: {polygon: true, polyline: false, rectangle: false, circle: false,
+                   marker: false, circlemarker: false}
+        }));
+        map.on(L.Draw.Event.CREATED, e => { drawn.clearLayers(); drawn.addLayer(e.layer); sync(); });
+        map.on(L.Draw.Event.EDITED, sync);
+        map.on(L.Draw.Event.DELETED, sync);
+    </script>
+{% endblock %}
