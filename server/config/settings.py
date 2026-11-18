@@ -70,7 +70,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'cooling_points',
     'core',
-    'accounts'
+    'accounts',
+    'risk_zones'
 ]
 
 MIDDLEWARE = [

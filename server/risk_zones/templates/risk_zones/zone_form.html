@@ -1,0 +1,102 @@
+{% extends "core/base.html" %}
+
+{% block title %}{% if zone %}Edit {{ zone.name }}{% else %}New risk zone{% endif %}{% endblock %}
+{% block page_class %}sc-page sc-page-narrow{% endblock %}
+{% block extra_head %}{% include "core/partials/leaflet_css.html" %}{% endblock %}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>{% if zone %}Edit {{ zone.name }}{% else %}New risk zone{% endif %}</h1>
+            <p>Name the zone, click its center on the map, then set the radius.</p>
+        </div>
+    </div>
+
+    <div class="sc-panel">
+        <form method="post" class="sc-panel-body" novalidate>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.radius_meters.id_for_label }}">{{ form.radius_meters.label }}</label>
+                {{ form.radius_meters }}
+                {% for error in form.radius_meters.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                <div class="form-text">{{ form.radius_meters.help_text }}</div>
+            </div>
+
+            {{ form.center_latitude }}{{ form.center_longitude }}
+            <div id="map" class="mb-2" style="height: 420px;"></div>
+            <p id="center-readout" class="form-text mb-2">No center chosen yet. Click the map.</p>
+            {% if form.center_latitude.errors or form.center_longitude.errors %}
+                <div class="invalid-feedback d-block mb-2">
+                    {% if form.center_latitude.errors %}{{ form.center_latitude.errors.0 }}{% else %}{{ form.center_longitude.errors.0 }}{% endif %}
+                </div>
+            {% endif %}
+
+            <div class="sc-form-actions">
+                <button type="submit" class="btn btn-primary">{% if zone %}Save changes{% else %}Create zone{% endif %}</button>
+                <a class="btn btn-outline-dark" href="{% url 'risk_zones:zone_list' %}">Cancel</a>
+                {% if zone %}
+                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push">
+                    <i class="bi bi-archive" aria-hidden="true"></i>Archive zone
+                </button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    {% if zone %}
+    <form id="archive-form" method="post" action="{% url 'risk_zones:archive_zone' zone.id %}"
+          onsubmit="return confirm('Archive {{ zone.name|escapejs }}? It will be hidden from the map.');">
+        {% csrf_token %}
+    </form>
+    {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/leaflet_js.html" %}
+    <script>
+        const latInput = document.getElementById("{{ form.center_latitude.id_for_label }}");
+        const lngInput = document.getElementById("{{ form.center_longitude.id_for_label }}");
+        const radiusInput = document.getElementById("{{ form.radius_meters.id_for_label }}");
+        const readout = document.getElementById("center-readout");
+
+        const map = L.map("map").setView([24.8607, 67.0011], 11);  // Karachi
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    {attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+
+        let circle = null;
+
+        function radiusMeters() {
+            const value = parseInt(radiusInput.value, 10);
+            return Number.isFinite(value) && value > 0 ? value : 1000;
+        }
+
+        function placeCenter(latlng) {
+            latInput.value = latlng.lat.toFixed(6);
+            lngInput.value = latlng.lng.toFixed(6);
+            readout.textContent = "Center: " + latInput.value + ", " + lngInput.value;
+            if (circle) {
+                circle.setLatLng(latlng);
+            } else {
+                circle = L.circle(latlng, {radius: radiusMeters()}).addTo(map);
+            }
+        }
+
+        map.on("click", function (e) { placeCenter(e.latlng); });
+        radiusInput.addEventListener("input", function () {
+            if (circle) { circle.setRadius(radiusMeters()); }
+        });
+
+        if (latInput.value && lngInput.value) {
+            placeCenter(L.latLng(parseFloat(latInput.value), parseFloat(lngInput.value)));
+            map.fitBounds(circle.getBounds());
+        }
+    </script>
+{% endblock %}

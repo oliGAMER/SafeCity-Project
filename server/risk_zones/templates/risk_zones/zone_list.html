@@ -1,0 +1,76 @@
+{% extends "core/base.html" %}
+
+{% block title %}Risk zones{% endblock %}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Risk zones</h1>
+            <p>Circular areas of Karachi that get a heat severity level.</p>
+        </div>
+        <a class="btn btn-primary" href="{% url 'risk_zones:create_zone' %}">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>New zone
+        </a>
+    </div>
+
+    <div class="sc-panel">
+    {% if zones %}
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Zone</th>
+                        <th scope="col">Severity</th>
+                        <th scope="col">Radius</th>
+                        <th scope="col">Heat index</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for zone in zones %}
+                    <tr>
+                        <td>
+                            <strong>{{ zone.name }}</strong>
+                            {% if zone.overlaps %}
+                            <span class="sc-cell-sub text-warning-emphasis">
+                                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                Overlaps with {% for other in zone.overlaps %}{{ other.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if zone.current_severity == 'emergency' %}text-bg-danger{% elif zone.current_severity == 'warning' %}text-bg-warning{% elif zone.current_severity == 'watch' %}text-bg-info{% else %}text-bg-secondary{% endif %}">
+                                {{ zone.get_current_severity_display }}
+                            </span>
+                        </td>
+                        <td class="sc-num">{{ zone.radius_meters }} m</td>
+                        <td class="sc-num">{% if zone.latest_heat_index is not None %}{{ zone.latest_heat_index }}&deg;C{% else %}&mdash;{% endif %}</td>
+                        <td>
+                            <div class="sc-actions justify-content-end">
+                                <a class="btn btn-sm btn-outline-dark" href="{% url 'risk_zones:edit_zone' zone.id %}">
+                                    Edit<span class="visually-hidden"> {{ zone.name }}</span>
+                                </a>
+                                <form method="post" action="{% url 'risk_zones:archive_zone' zone.id %}"
+                                      onsubmit="return confirm('Archive {{ zone.name|escapejs }}? It will be hidden from the map.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        Archive<span class="visually-hidden"> {{ zone.name }}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="sc-empty">
+            <i class="bi bi-map" aria-hidden="true"></i>
+            <h2>No risk zones yet</h2>
+            <p>Click the map to place the first zone so heat severity can be tracked for that area.</p>
+            <a class="btn btn-primary" href="{% url 'risk_zones:create_zone' %}">New zone</a>
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}
