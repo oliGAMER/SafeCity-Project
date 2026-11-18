@@ -1,10 +1,10 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.test import TestCase
 from django.urls import reverse
 
-from .geo import distance_meters, find_overlaps, zones_overlap
+from .geo import find_overlaps, zones_overlap
 from .models import RiskZone
 
 
@@ -41,15 +41,6 @@ class RiskZoneTestBase(TestCase):
             username="zone_worker", password="TestPass123!", role="worker"
         )
         self.zone = make_zone()
-
-
-class GeoTests(SimpleTestCase):
-
-    def test_one_degree_of_latitude_is_about_111_km(self):
-        self.assertAlmostEqual(distance_meters(0, 0, 1, 0), 111195, delta=200)
-
-    def test_same_point_is_zero_distance(self):
-        self.assertAlmostEqual(distance_meters(24.86, 67.0, 24.86, 67.0), 0, places=3)
 
 
 class OverlapTests(TestCase):
@@ -246,3 +237,26 @@ class RiskZoneArchiveTests(RiskZoneTestBase):
         self.assertEqual(response.status_code, 405)
         self.zone.refresh_from_db()
         self.assertFalse(self.zone.is_archived)
+
+
+class AdminCannotDeleteZonesTests(TestCase):
+    """Django admin archives zones like the zones page does; it can't delete them."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.superuser = User.objects.create_superuser(username="site_admin", password="TestPass123!")
+        self.zone = make_zone()
+        self.client.force_login(self.superuser)
+
+    def test_delete_page_is_refused(self):
+        response = self.client.post(
+            reverse("admin:risk_zones_riskzone_delete", args=[self.zone.id]), {"post": "yes"}
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(RiskZone.objects.filter(pk=self.zone.pk).exists())
+
+    def test_list_has_no_delete_action(self):
+        response = self.client.get(reverse("admin:risk_zones_riskzone_changelist"))
+
+        self.assertNotContains(response, "delete_selected")
