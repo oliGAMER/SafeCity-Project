@@ -7,6 +7,7 @@ from core.decorators import role_required
 from .forms import RiskZoneForm
 from .geo import find_overlaps
 from .models import RiskZone
+from .weather import refresh_all_zones
 
 
 def warn_if_overlapping(request, zone):
@@ -66,4 +67,24 @@ def archive_zone(request, zone_id):
     zone.is_archived = True
     zone.save(update_fields=["is_archived"])
     messages.success(request, f"{zone.name} archived.")
+    return redirect("risk_zones:zone_list")
+
+
+@role_required("admin")
+@require_POST
+def refresh_weather(request):
+    updated, failed = refresh_all_zones()
+    if not updated and not failed:
+        messages.info(request, "There are no risk zones to refresh.")
+    elif not updated:
+        messages.error(request, "Could not reach the weather service. The last readings were kept.")
+    elif failed:
+        names = ", ".join(zone.name for zone, _ in failed)
+        messages.warning(
+            request,
+            f"Weather updated for {len(updated)} zone(s). Failed for: {names}. "
+            "Their last readings were kept.",
+        )
+    else:
+        messages.success(request, f"Weather updated for {len(updated)} zone(s).")
     return redirect("risk_zones:zone_list")
