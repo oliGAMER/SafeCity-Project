@@ -29,6 +29,12 @@ class RiskZone(models.Model):
     )
     current_severity = models.CharField(max_length=10, choices=SEVERITY_CHOICES, default="none")
     latest_heat_index = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # Last weather reading stored by `manage.py fetch_weather` (US-3.2).
+    latest_temperature = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
+    latest_humidity = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(100)]
+    )
+    weather_updated_at = models.DateTimeField(null=True, blank=True)
     is_archived = models.BooleanField(default=False)
 
     @property
