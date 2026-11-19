@@ -9,9 +9,9 @@
 
 ## Sprint goal
 
-Planned:
+Planned: US-1 , 2.1, 2.2, 2.3, 2.6, 3.1, 3.2 
 
-Met?
+Met: all except 3.2(1/4) because render only refreshed every hour on the paid version.
 
 ## Completed
 
@@ -48,15 +48,32 @@ Also finished: wireframes ([#2](https://github.com/oliGAMER/SafeCity-Project/pul
 | Planned points (Must) | 32 |
 | Completed points (Must) | 29 (all except US-3.2) |
 | Extra points (Should) | 3 (US-1.3) |
-| Pull requests merged during the sprint | 22 ([#2](https://github.com/oliGAMER/SafeCity-Project/pull/2)–[#23](https://github.com/oliGAMER/SafeCity-Project/pull/23)) |
+| Pull requests merged during the sprint | 22 ([#2](https://github.com/oliGAMER/SafeCity-Project/pull/2)–[#25](https://github.com/oliGAMER/SafeCity-Project/pull/25)) |
 | Automated tests | 192, all passing |
 | Commits by person (5 Oct – 18 Nov) | Omar 33, Ahmad 5, Junaid 3 |
 
 ## Demo
 
+Shown on the live site (https://safecity-yvcu.onrender.com/), in this order:
 
+1. **Volunteer registers cooling centers (US-2.1).** Logged in as a demo volunteer (organization "Edhi Foundation", pending verification), registered four centers: Gulshan Community Center, Edhi Point Saddar, Al-Noor Mosque Shade Point and Clifton Beach Rest Stop. Each has hours, amenities and a pin placed by clicking the map inside the Karachi boundary. Each one showed "Cooling center submitted for approval" and appeared on **My centers** as Pending and Closed.
+2. **Archive asks first (US-2.3).** Clicking Archive on a center asked "Workers will no longer see it", and Cancel kept the center.
+3. **Profile (US-1.4).** The volunteer's profile page, with editable name, phone and work area and a read-only email.
+4. **Admin verification (US-2.2, US-1.5).** Logged in as admin: the sidebar shows Pending centers, Risk zones and Django admin. The pending queue lists each center with the volunteer, organization and amenities. All four were approved with a reason, and the queue showed "Nothing to review".
+5. **Risk zones (US-3.1).** Created Saddar (2 km) by clicking its center on the map. The app warned that it overlaps the existing Cantt zone and marked both in the list. Created Korangi Industrial Area (3 km) with no warning.
+6. **Weather (US-3.2).** Clicked **Refresh weather**: the live site showed "Could not reach the weather service. The last readings were kept." The fallback worked as designed, but no reading was fetched (see Feedback).
+7. **Nearby centers (US-2.6).** The approved centers on the map and in a list, nearest first, with Open / Full / Closed badges, distance, hours, amenities and Get directions.
+
+A recording of the steps above is kept by the team (too large for the repository).
 
 ## Feedback
+
+**Raised by the team during the demo:**
+- Refresh weather fails on the live site, although the same request works locally. Logged as a bug at the top of the Sprint 2 backlog.
+- All new centers start as Closed until the open/full/closed toggle (US-2.4) is built in Sprint 2.
+- A second "Gulshan Community Centre" entered earlier while testing should be archived before the next demo.
+
+**From the instructor and evaluators:**
 
 
 
