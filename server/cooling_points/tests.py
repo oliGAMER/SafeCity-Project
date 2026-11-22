@@ -807,3 +807,113 @@ class NearbyCentersTests(TestCase):
         self.assertContains(self.client.get(reverse("home")), "Find a cooling center")
         self.client.force_login(self.worker)
         self.assertContains(self.client.get(reverse("home")), "Find water and shade close to you")
+
+
+class LiveStatusTests(TestCase):
+    """US-2.4: volunteers set Open / Full / Closed and people inside; workers see it live."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="live_volunteer", password="TestPass123!", role="volunteer")
+        cls.other = User.objects.create_user(username="live_other", password="TestPass123!", role="volunteer")
+        cls.worker = User.objects.create_user(username="live_worker", password="TestPass123!", role="worker")
+
+    def setUp(self):
+        self.center = self.make_center("Gulshan", capacity=3)
+        self.url = reverse("cooling_points:update_live_status", args=[self.center.id])
+
+    def make_center(self, name, manager=None, **extra):
+        values = {"manager": manager or self.volunteer, "address": "Karachi", "capacity": 30,
+                  "latitude": 24.92, "longitude": 67.09, "approval_status": "approved", "status": "open"}
+        values.update(extra)
+        return CoolingCenter.objects.create(name=name, **values)
+
+    def post(self, data, user=None):
+        self.client.force_login(user or self.volunteer)
+        response = self.client.post(self.url, data, follow=True)
+        self.center.refresh_from_db()
+        return response
+
+    # Changing status and people inside
+    def test_volunteer_can_change_status(self):
+        response = self.post({"status": "closed"})
+        self.assertEqual(self.center.status, "closed")
+        self.assertContains(response, "Gulshan: Closed, 0 of 3 people inside.")
+
+    def test_plus_and_minus_change_people_inside(self):
+        self.post({"change": "1"})
+        self.post({"change": "1"})
+        self.post({"change": "-1"})
+        self.assertEqual(self.center.current_occupancy, 1)
+
+    def test_reaching_capacity_switches_open_to_full(self):
+        self.post({"occupancy": "3"})
+        self.assertEqual(self.center.status, "full")
+
+    def test_a_status_chosen_at_capacity_is_kept(self):
+        self.post({"status": "closed", "occupancy": "3"})
+        self.assertEqual(self.center.status, "closed")
+
+    # Card item 2: occupancy can't exceed capacity
+    def test_people_inside_stay_between_zero_and_capacity(self):
+        response = self.post({"change": "-1"})
+        self.assertContains(response, "People inside must be between 0 and 3.")
+        self.post({"occupancy": "4"})
+        self.assertEqual(self.center.current_occupancy, 0)
+
+    def test_a_non_number_shows_an_error(self):
+        self.assertContains(self.post({"occupancy": "abc"}), "Enter the number of people as a whole number.")
+
+    def test_an_unknown_status_is_rejected(self):
+        self.assertContains(self.post({"status": "party"}), "Choose Open, Full or Closed.")
+        self.assertEqual(self.center.status, "open")
+
+    # Who can change it
+    def test_another_volunteers_center_is_not_found(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.url, {"status": "closed"}).status_code, 404)
+
+    def test_workers_get_403(self):
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.post(self.url, {"status": "closed"}).status_code, 403)
+
+    def test_status_change_requires_post(self):
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_archived_center_cannot_be_changed(self):
+        self.center.is_archived = True
+        self.center.save()
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.post(self.url, {"status": "closed"}).status_code, 404)
+
+    # Card item 3: Full and Closed centers are excluded from dispatch
+    def test_only_open_centers_with_room_are_available_for_dispatch(self):
+        self.make_center("Full", status="full")
+        self.make_center("Closed", status="closed")
+        self.make_center("Open but at capacity", capacity=5, current_occupancy=5)
+        self.make_center("Pending", approval_status="pending")
+        self.make_center("Archived", is_archived=True)
+        names = set(CoolingCenter.objects.available_for_dispatch().values_list("name", flat=True))
+        self.assertEqual(names, {"Gulshan"})
+
+    # Card item 1: the public map picks the change up
+    def test_nearby_data_returns_the_live_status(self):
+        self.post({"status": "full", "occupancy": "2"})
+        data = self.client.get(reverse("cooling_points:nearby_centers_data")).json()
+        self.assertEqual(data["centers"], [{"id": self.center.id, "status": "full",
+                                            "status_label": "Full", "occupancy": 2, "capacity": 3}])
+
+    def test_nearby_page_refreshes_itself_and_shows_people_inside(self):
+        response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
+        self.assertContains(response, f'data-refresh-url="{reverse("cooling_points:nearby_centers_data")}"')
+        self.assertContains(response, f'data-center-id="{self.center.id}"')
+        self.assertContains(response, "0 of 3</span> people inside")
+
+    def test_my_centers_has_status_buttons_and_counter(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, f'action="{self.url}"')
+        self.assertContains(response, 'name="status" value="closed"')
+        self.assertContains(response, 'name="change" value="1"')

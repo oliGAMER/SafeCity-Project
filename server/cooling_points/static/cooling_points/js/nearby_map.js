@@ -79,3 +79,52 @@
         );
     });
 })();
+
+// Live status (US-2.4): every 10 seconds, ask the server for the latest status and
+// people inside, and update the list without reloading. If the list itself changed
+// (a center was approved, archived or moved), reload once. Pauses while the tab is hidden.
+(function () {
+    const list = document.getElementById("nearby-list");
+    if (!list || !window.fetch) return;
+    const url = list.dataset.refreshUrl + window.location.search;
+    const REFRESH_MS = 10000;
+
+    function shownIds() {
+        return Array.from(list.querySelectorAll("[data-center-id]")).map(function (item) {
+            return item.dataset.centerId;
+        });
+    }
+
+    function refresh() {
+        if (document.hidden) return;
+        fetch(url, { headers: { Accept: "application/json" } })
+            .then(function (response) {
+                return response.ok ? response.json() : Promise.reject(response.status);
+            })
+            .then(function (data) {
+                const ids = data.centers.map(function (center) { return String(center.id); });
+                if (ids.join() !== shownIds().join()) {
+                    window.location.reload();
+                    return;
+                }
+                data.centers.forEach(function (center) {
+                    const item = list.querySelector('[data-center-id="' + center.id + '"]');
+                    const badge = item.querySelector("[data-status]");
+                    if (badge.dataset.status !== center.status) {
+                        badge.className = "sc-badge sc-badge--" + center.status;
+                        badge.dataset.status = center.status;
+                        badge.textContent = center.status_label;
+                    }
+                    item.querySelector("[data-occupancy]").textContent = center.occupancy + " of " + center.capacity;
+                });
+            })
+            .catch(function () {
+                // Network hiccup: keep showing the last known status and try again next time.
+            });
+    }
+
+    setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) refresh();
+    });
+})();
