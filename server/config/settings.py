@@ -71,7 +71,8 @@ INSTALLED_APPS = [
     'cooling_points',
     'core',
     'accounts',
-    'risk_zones'
+    'risk_zones',
+    'incidents',
 ]
 
 MIDDLEWARE = [

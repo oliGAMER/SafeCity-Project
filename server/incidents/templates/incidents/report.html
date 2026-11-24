@@ -1,0 +1,53 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Report an emergency{% endblock %}
+{# Wireframe 06. At most 3 taps after opening: the pin, the person's status, Send (US-4.1). #}
+{% block extra_head %}{% include "core/partials/leaflet_css.html" %}{% endblock %}
+
+{% block content %}
+<div class="sc-page-narrow">
+    <div class="sc-page-header"><div><h1>Report an emergency</h1></div></div>
+
+    <div class="alert alert-warning" role="note">
+        <div>
+            <strong>SafeCity supplements, and does not replace, local emergency services.</strong>
+            If the person's life is in danger, also call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a>.
+        </div>
+    </div>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "core/partials/form_errors.html" %}
+        {{ form.latitude }}{{ form.longitude }}
+
+        <fieldset class="mb-3 sc-fieldset">
+            <legend class="form-label">Where is the person?</legend>
+            {% comment %} Hidden until report_map.js shows it. {% endcomment %}
+            <div id="report-map-wrap" hidden>
+                <div id="report-map" class="sc-map" aria-label="Map of Karachi. Tap to mark where the person is."
+                     data-lat-input="{{ form.latitude.auto_id }}" data-lng-input="{{ form.longitude.auto_id }}"
+                     data-south="{{ form.karachi_bounds.south|stringformat:'s' }}" data-north="{{ form.karachi_bounds.north|stringformat:'s' }}"
+                     data-west="{{ form.karachi_bounds.west|stringformat:'s' }}" data-east="{{ form.karachi_bounds.east|stringformat:'s' }}"></div>
+                <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+                    <button type="button" class="btn btn-outline-dark" id="use-my-location">
+                        <i class="bi bi-crosshair" aria-hidden="true"></i>Use my location
+                    </button>
+                    <span class="form-text m-0" id="pin-message" role="status">Tap the map where the person is.</span>
+                </div>
+            </div>
+            <noscript><p class="mb-0">The map needs JavaScript. Please call Rescue 1122 or Edhi 115 instead.</p></noscript>
+        </fieldset>
+
+        {% include "core/partials/field.html" with field=form.victim_status %}
+        {% include "core/partials/field.html" with field=form.note %}
+
+        <button type="submit" class="btn btn-emergency btn-lg w-100">Send report</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/leaflet_js.html" %}
+    <script src="{% static 'incidents/js/report_map.js' %}"></script>
+{% endblock %}

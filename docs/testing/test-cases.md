@@ -126,6 +126,20 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed |
 | TC-3.2-07 | Runs every hour on the live site | Manual | Not built yet (Trello item 4) | — | Not built |
 
+## US-4.1 Report an emergency
+
+Tests in `incidents/tests.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.1-01 | Guests can open the report page; it has the map, three statuses, Send and the disclaimer | Auto | `ReportEmergencyTests`: `test_guests_can_open_the_report_page`, `test_page_has_the_map_three_statuses_and_send` | 200, all present | Pass (local, 206 tests) |
+| TC-4.1-02 | A bystander reports without an account; a logged-in worker is recorded as reporter | Auto | `test_bystander_can_report_without_an_account`, `test_logged_in_worker_is_recorded_as_reporter` | Report saved as Open | Pass (local) |
+| TC-4.1-03 | Pin and status are required, the pin must be inside Karachi, the note is optional | Auto | `test_pin_is_required`, `test_status_is_required`, `test_pin_outside_karachi_is_rejected`, `test_note_is_optional_and_kept` | Clear error and nothing saved, or saved with the note | Pass (local) |
+| TC-4.1-04 | The report records the risk zone its pin falls in | Auto | `test_report_is_linked_to_the_zone_it_falls_in` | Smallest active zone containing the pin | Pass (local) |
+| TC-4.1-05 | Confirmation shows the report number and the disclaimer; its address can't be guessed | Auto | `test_confirmation_shows_the_number_and_the_disclaimer`, `test_confirmation_address_uses_a_random_code`, `test_unknown_code_is_not_found`, `test_report_button_on_home_but_not_after_reporting` | Number and disclaimer shown; `/incidents/<number>/` is 404 | Pass (local) |
+| TC-4.1-06 | Report in 3 taps as a guest | Manual | Home → Report an emergency → tap the map → tap a status → Send report | Confirmation page with the report number | Pass (24 Nov, local) |
+| TC-4.1-07 | Report on a phone with "Use my location" | Manual | On the live site (HTTPS) in a phone browser | Pin placed at your location; report sent | ✏️ |
+
 ## Layout and navigation
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
