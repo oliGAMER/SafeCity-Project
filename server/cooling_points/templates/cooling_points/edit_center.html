@@ -16,6 +16,19 @@
         </div>
     </div>
 
+    {% if center.approval_status == "approved" %}
+        <div class="alert alert-info" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Changing the name, address or map pin sends this center back to an admin for approval.
+            Until it's approved again, workers won't see it on the map.
+        </div>
+    {% elif center.approval_status == "rejected" %}
+        <div class="alert alert-info" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Saving your changes sends this center back to an admin for another review.
+        </div>
+    {% endif %}
+
     <div class="sc-panel">
         <form method="post" class="sc-panel-body" novalidate>
             {% csrf_token %}

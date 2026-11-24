@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 
 from .models import CoolingCenter
 
@@ -408,6 +409,93 @@ class CoolingCenterManagementTests(TestCase):
         self.center.refresh_from_db()
 
         self.assertFalse(self.center.is_archived)
+
+
+class ReapprovalAfterEditTests(TestCase):
+    """Editing the name, address or pin of an approved center sends it back to an admin."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="reapprove_volunteer", password="TestPass123!", role="volunteer")
+        cls.admin_user = User.objects.create_user(username="reapprove_admin", password="TestPass123!", role="admin")
+
+    def make_center(self, approval_status="approved"):
+        return CoolingCenter.objects.create(
+            name="Gulshan", manager=self.volunteer, address="Block 13-D, Karachi", capacity=40,
+            operating_hours="9:00 am - 7:00 pm", amenities="Water",
+            latitude="24.920700", longitude="67.092100",
+            approval_status=approval_status, review_reason="Looks good.", reviewed_at=timezone.now(),
+        )
+
+    def edit(self, center, **changes):
+        data = {"name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40,
+                "operating_hours": "9:00 am - 7:00 pm", "amenities": ["water"],
+                "latitude": "24.920700", "longitude": "67.092100"}
+        data.update(changes)
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[center.id]), data, follow=True)
+        center.refresh_from_db()
+        return response
+
+    def test_changing_hours_keeps_the_approval(self):
+        center = self.make_center()
+        response = self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.assertEqual(center.approval_status, "approved")
+        self.assertContains(response, "Changes saved.")
+
+    def test_retyping_the_same_pin_keeps_the_approval(self):
+        center = self.make_center()
+        self.edit(center, latitude="24.9207", longitude="67.0921")
+        self.assertEqual(center.approval_status, "approved")
+
+    def test_moving_the_pin_sends_it_back_for_approval(self):
+        center = self.make_center()
+        response = self.edit(center, latitude="24.930000")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertEqual(center.review_reason, "")
+        self.assertIsNone(center.reviewed_at)
+        self.assertContains(response, "is back with an admin for approval")
+        self.assertNotIn(center, CoolingCenter.objects.public())
+
+    def test_changing_the_name_or_address_sends_it_back(self):
+        for field, value in (("name", "Gulshan Centre"), ("address", "New Road, Karachi")):
+            with self.subTest(field=field):
+                center = self.make_center()
+                self.edit(center, **{field: value})
+                self.assertEqual(center.approval_status, "pending")
+
+    def test_editing_a_rejected_center_resubmits_it(self):
+        center = self.make_center("rejected")
+        self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertEqual(center.review_reason, "")
+
+    def test_editing_a_pending_center_keeps_it_pending(self):
+        center = self.make_center("pending")
+        response = self.edit(center, latitude="24.930000")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertContains(response, "Changes saved.")
+
+    def test_sent_back_center_is_in_the_admin_queue(self):
+        center = self.make_center()
+        self.edit(center, latitude="24.930000")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "Gulshan")
+
+    def test_edit_page_warns_before_saving(self):
+        self.client.force_login(self.volunteer)
+        for status, text in (("approved", "sends this center back to an admin for approval"),
+                             ("rejected", "sends this center back to an admin for another review")):
+            with self.subTest(status=status):
+                center = self.make_center(status)
+                response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[center.id]))
+                self.assertContains(response, text)
+        pending = self.make_center("pending")
+        response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[pending.id]))
+        self.assertNotContains(response, "sends this center back")
+
 
 class CoolingCenterPageLayoutTests(TestCase):
 
