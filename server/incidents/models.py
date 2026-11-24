@@ -71,3 +71,37 @@ def zone_for_point(latitude, longitude):
         <= zone.radius_meters
     ]
     return min(containing, key=lambda zone: zone.radius_meters, default=None)
+
+
+class DispatchPing(models.Model):
+    """One cooling center asked to help with one emergency (US-4.2). Fields follow the ERD.
+
+    Routing creates a ping for each of the nearest available centers. US-4.3 records
+    the center's answer; when one center accepts, the others' pings expire.
+    """
+
+    class Response(models.TextChoices):
+        PENDING = "pending", "Waiting for an answer"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+        EXPIRED = "expired", "Taken by another center"
+
+    incident = models.ForeignKey(IncidentReport, on_delete=models.PROTECT, related_name="pings")
+    center = models.ForeignKey(
+        "cooling_points.CoolingCenter", on_delete=models.PROTECT, related_name="dispatch_pings",
+    )
+    # Distance from the center to the person when the ping was sent, shown to the volunteer.
+    distance_km = models.DecimalField(max_digits=6, decimal_places=2)
+    response = models.CharField(max_length=10, choices=Response.choices, default=Response.PENDING)
+    sent_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["distance_km"]
+        constraints = [
+            # A center is never pinged twice for the same emergency.
+            models.UniqueConstraint(fields=["incident", "center"], name="one_ping_per_center_per_incident"),
+        ]
+
+    def __str__(self):
+        return f"{self.incident} → {self.center}"

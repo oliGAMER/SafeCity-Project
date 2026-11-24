@@ -1,10 +1,12 @@
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
+from cooling_points.models import CoolingCenter
 from risk_zones.models import RiskZone
 
-from .models import IncidentReport, zone_for_point
+from .models import DispatchPing, IncidentReport, zone_for_point
 
 User = get_user_model()
 REPORT_URL = reverse("incidents:report_emergency")
@@ -111,3 +113,137 @@ class ReportEmergencyTests(TestCase):
         self.client.force_login(admin_user)
         response = self.client.get(reverse("admin:incidents_incidentreport_delete", args=[report.pk]))
         self.assertEqual(response.status_code, 403)
+
+
+class AutoRouteTests(TestCase):
+    """US-4.2: a new report pings the 3 nearest available centers; volunteers see it live."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.volunteer = User.objects.create_user(username="route_volunteer", password="TestPass123!", role="volunteer")
+        cls.other = User.objects.create_user(username="route_other", password="TestPass123!", role="volunteer")
+        cls.worker = User.objects.create_user(username="route_worker", password="TestPass123!", role="worker")
+
+    def make_center(self, name, latitude, manager=None, **extra):
+        values = {"manager": manager or self.volunteer, "address": "Karachi", "capacity": 30,
+                  "latitude": latitude, "longitude": "67.030000", "approval_status": "approved", "status": "open"}
+        values.update(extra)
+        return CoolingCenter.objects.create(name=name, **values)
+
+    def report(self, **changes):
+        data = {"latitude": "24.852921", "longitude": "67.020605", "victim_status": "unconscious",
+                "note": "Collapsed at the bus stop"}
+        data.update(changes)
+        return self.client.post(REPORT_URL, data, follow=True)
+
+    def pinged_names(self):
+        return [p.center.name for p in IncidentReport.objects.latest("created_at").pings.all()]
+
+    # Criteria 1-3: who gets pinged
+    def test_the_three_nearest_available_centers_are_pinged(self):
+        for name, lat in (("1 km", "24.860000"), ("2 km", "24.870000"), ("3 km", "24.880000"), ("4 km", "24.890000")):
+            self.make_center(name, lat)
+        self.report()
+        self.assertEqual(self.pinged_names(), ["1 km", "2 km", "3 km"])
+        self.assertAlmostEqual(float(IncidentReport.objects.get().pings.first().distance_km), 1.2, places=0)
+
+    def test_unavailable_centers_are_never_pinged(self):
+        self.make_center("Open", "24.880000")
+        self.make_center("Full", "24.853000", status="full")
+        self.make_center("Closed", "24.853000", status="closed")
+        self.make_center("At capacity", "24.853000", capacity=2, current_occupancy=2)
+        self.make_center("Pending", "24.853000", approval_status="pending")
+        self.make_center("Archived", "24.853000", is_archived=True)
+        self.report()
+        self.assertEqual(self.pinged_names(), ["Open"])
+
+    def test_fewer_than_three_available_pings_only_those(self):
+        self.make_center("Only one", "24.860000")
+        self.report()
+        self.assertEqual(self.pinged_names(), ["Only one"])
+
+    # Criterion 4: none available
+    def test_no_available_center_tells_the_reporter_to_call(self):
+        response = self.report()
+        self.assertEqual(IncidentReport.objects.count(), 1)
+        self.assertFalse(DispatchPing.objects.exists())
+        self.assertContains(response, "No cooling center is available right now.")
+        self.assertContains(response, 'href="tel:1122"')
+
+    def test_reporter_sees_which_centers_were_pinged(self):
+        self.make_center("Edhi Point", "24.860000")
+        self.make_center("Gulshan", "24.920000")
+        response = self.report()
+        self.assertContains(response, "Sent to the 2 nearest cooling centers")
+        self.assertContains(response, "Edhi Point")
+        self.assertNotContains(response, "No cooling center is available")
+
+    def test_a_center_is_pinged_only_once_per_report(self):
+        center = self.make_center("Edhi Point", "24.860000")
+        self.report()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            DispatchPing.objects.create(incident=IncidentReport.objects.get(), center=center, distance_km=1)
+
+    # Criterion 5: the volunteer's dashboard
+    def test_volunteer_sees_pings_for_their_own_centers_only(self):
+        self.make_center("Mine", "24.860000")
+        self.make_center("Theirs", "24.870000", manager=self.other)
+        self.report()
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("incidents:emergency_requests"))
+        self.assertContains(response, "to Mine")
+        self.assertNotContains(response, "Theirs")
+
+    def test_request_shows_status_distance_note_and_location(self):
+        self.make_center("Mine", "24.860000")
+        self.report()
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("incidents:emergency_requests"))
+        self.assertContains(response, "Unconscious")
+        self.assertContains(response, "1.2 km from Mine")
+        self.assertContains(response, "Collapsed at the bus stop")
+        self.assertContains(response, "destination=24.852921,67.020605")
+        self.assertContains(response, "Sent just now to Mine")
+
+    def test_requests_are_newest_first_then_nearest(self):
+        self.make_center("Near", "24.860000")
+        self.make_center("Far", "24.900000")
+        self.report(note="First")
+        self.report(note="Second")
+        self.client.force_login(self.volunteer)
+        pings = list(self.client.get(reverse("incidents:emergency_requests")).context["pings"])
+        self.assertEqual([(p.incident.note, p.center.name) for p in pings],
+                         [("Second", "Near"), ("Second", "Far"), ("First", "Near"), ("First", "Far")])
+
+    def test_requests_data_lists_the_pending_ping_ids(self):
+        self.make_center("Mine", "24.860000")
+        self.report()
+        self.client.force_login(self.volunteer)
+        data = self.client.get(reverse("incidents:emergency_requests_data")).json()
+        self.assertEqual(data["pings"], [DispatchPing.objects.get().id])
+
+    def test_requests_page_refreshes_itself(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("incidents:emergency_requests"))
+        self.assertContains(response, f'data-refresh-url="{reverse("incidents:emergency_requests_data")}"')
+        self.assertContains(response, "incidents/js/requests_refresh.js")
+        self.assertContains(response, "No emergency requests right now")
+
+    def test_workers_get_403_and_guests_must_log_in(self):
+        url = reverse("incidents:emergency_requests")
+        self.assertRedirects(self.client.get(url), f'{reverse("accounts:login")}?next={url}')
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(reverse("incidents:emergency_requests_data")).status_code, 403)
+
+    def test_volunteer_sidebar_links_to_requests(self):
+        self.client.force_login(self.volunteer)
+        self.assertContains(self.client.get(reverse("home")), f'href="{reverse("incidents:emergency_requests")}"')
+
+    def test_pings_show_in_django_admin_read_only(self):
+        self.make_center("Mine", "24.860000")
+        self.report()
+        admin_user = User.objects.create_superuser(username="route_admin", password="TestPass123!")
+        self.client.force_login(admin_user)
+        response = self.client.get(reverse("admin:incidents_incidentreport_change", args=[IncidentReport.objects.get().pk]))
+        self.assertContains(response, "Mine")
