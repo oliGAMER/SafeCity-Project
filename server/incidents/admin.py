@@ -1,6 +1,10 @@
+from django import forms
 from django.contrib import admin
+from django.shortcuts import redirect
 
-from .models import DispatchPing, IncidentReport
+from cooling_points.models import CoolingCenter
+
+from .models import DispatchPing, DispatchSettings, IncidentReport
 
 
 class DispatchPingInline(admin.TabularInline):
@@ -22,4 +26,38 @@ class IncidentReportAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         # Incidents are archived, never deleted (US-4.8), so the record is kept.
+        return False
+
+
+class DispatchSettingsForm(forms.ModelForm):
+    critical_supplies = forms.MultipleChoiceField(
+        choices=CoolingCenter.AMENITY_CHOICES, widget=forms.CheckboxSelectMultiple, required=False,
+        help_text="A center running low on any of these is deprioritized or excluded, as chosen below.",
+    )
+
+    class Meta:
+        model = DispatchSettings
+        fields = ["critical_supplies", "low_supply_rule"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["critical_supplies"] = sorted(self.instance.critical_keys())
+
+    def clean_critical_supplies(self):
+        return ",".join(self.cleaned_data["critical_supplies"])
+
+
+@admin.register(DispatchSettings)
+class DispatchSettingsAdmin(admin.ModelAdmin):
+    form = DispatchSettingsForm
+
+    def changelist_view(self, request, extra_context=None):
+        # One settings record: go straight to it.
+        settings_row = DispatchSettings.load()
+        return redirect("admin:incidents_dispatchsettings_change", settings_row.pk)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

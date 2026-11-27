@@ -105,3 +105,34 @@ class DispatchPing(models.Model):
 
     def __str__(self):
         return f"{self.incident} → {self.center}"
+
+
+class DispatchSettings(models.Model):
+    """Routing rules an admin chooses for centers running low on supplies (US-2.5).
+
+    There is only ever one row: use DispatchSettings.load().
+    """
+
+    class LowSupplyRule(models.TextChoices):
+        DEPRIORITIZE = "deprioritize", "Deprioritized: pinged last, only if fewer than 3 better centers"
+        EXCLUDE = "exclude", "Excluded: never pinged"
+
+    # Amenity keys, e.g. "water,first_aid". A center low on any of these follows the rule below.
+    critical_supplies = models.CharField(max_length=200, blank=True, default="water,first_aid")
+    low_supply_rule = models.CharField(
+        max_length=20, choices=LowSupplyRule.choices, default=LowSupplyRule.DEPRIORITIZE,
+    )
+
+    class Meta:
+        verbose_name = verbose_name_plural = "dispatch settings"
+
+    def __str__(self):
+        return "Dispatch settings"
+
+    @classmethod
+    def load(cls):
+        settings_row, _ = cls.objects.get_or_create(pk=1)
+        return settings_row
+
+    def critical_keys(self):
+        return {key for key in self.critical_supplies.split(",") if key}

@@ -236,3 +236,21 @@ def nearby_centers_data(request):
          "occupancy": c.current_occupancy, "capacity": c.capacity}
         for c in nearest_centers(origin)
     ]})
+
+
+@role_required("volunteer")
+@require_POST
+def update_low_supplies(request, center_id):
+    """Volunteers flag which amenities are running low (US-2.5). Unticking everything clears the flags."""
+    center = get_object_or_404(
+        CoolingCenter,
+        pk=center_id,
+        manager=request.user,
+        is_archived=False,
+    )
+    center.set_low_supplies(request.POST.getlist("low_supplies"))
+    if center.low_supplies:
+        messages.success(request, f"{center.name}: running low on {center.low_supplies}.")
+    else:
+        messages.success(request, f"{center.name}: no supplies running low.")
+    return redirect("cooling_points:my_cooling_centers")

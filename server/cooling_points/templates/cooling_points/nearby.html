@@ -50,7 +50,8 @@
                     <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ center.distance_km|floatformat:1 }} km away</li>
                     <li><i class="bi bi-people" aria-hidden="true"></i> <span data-occupancy>{{ center.current_occupancy }} of {{ center.capacity }}</span> people inside</li>
                     <li><i class="bi bi-clock" aria-hidden="true"></i> {{ center.operating_hours|default:"Hours not given" }}</li>
-                    <li><i class="bi bi-droplet" aria-hidden="true"></i> {{ center.amenities|default:"No amenities listed" }}</li>
+                    {# Running-low amenities are struck through (US-2.5). Kept on one line so the list reads "Water, Shade". #}
+                    <li><i class="bi bi-droplet" aria-hidden="true"></i> {% for key, label, is_low in center.amenity_status %}{% if is_low %}<s>{{ label }}</s> <span class="text-danger">(running low)</span>{% else %}{{ label }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}No amenities listed{% endfor %}</li>
                 </ul>
                 <a class="btn btn-sm btn-outline-dark" target="_blank" rel="noopener"
                    href="https://www.google.com/maps/dir/?api=1&amp;destination={{ center.latitude|stringformat:'s' }},{{ center.longitude|stringformat:'s' }}">

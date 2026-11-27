@@ -6,7 +6,8 @@ from django.urls import reverse
 from cooling_points.models import CoolingCenter
 from risk_zones.models import RiskZone
 
-from .models import DispatchPing, IncidentReport, zone_for_point
+from .dispatch import route_incident
+from .models import DispatchPing, DispatchSettings, IncidentReport, zone_for_point
 
 User = get_user_model()
 REPORT_URL = reverse("incidents:report_emergency")
@@ -247,3 +248,84 @@ class AutoRouteTests(TestCase):
         self.client.force_login(admin_user)
         response = self.client.get(reverse("admin:incidents_incidentreport_change", args=[IncidentReport.objects.get().pk]))
         self.assertContains(response, "Mine")
+
+
+class LowSupplyRoutingTests(TestCase):
+    """US-2.5: centers low on an admin-chosen critical supply are pinged last, or never."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.volunteer = User.objects.create_user(username="supply_volunteer", password="TestPass123!", role="volunteer")
+
+    def setUp(self):
+        self.centers = {
+            name: CoolingCenter.objects.create(
+                name=name, manager=self.volunteer, address="Karachi", capacity=30,
+                latitude=lat, longitude="67.030000", approval_status="approved", status="open",
+                amenities="Water, Fans, First aid",
+            )
+            for name, lat in (("1 near", "24.860000"), ("2", "24.870000"), ("3", "24.880000"), ("4 far", "24.890000"))
+        }
+
+    def route(self):
+        report = IncidentReport.objects.create(latitude="24.852921", longitude="67.020605", victim_status="conscious")
+        return [ping.center.name for ping in route_incident(report)]
+
+    def use_rule(self, rule, critical="water,first_aid"):
+        rules = DispatchSettings.load()
+        rules.low_supply_rule, rules.critical_supplies = rule, critical
+        rules.save()
+
+    def test_defaults_are_water_and_first_aid_deprioritized(self):
+        rules = DispatchSettings.load()
+        self.assertEqual(rules.critical_keys(), {"water", "first_aid"})
+        self.assertEqual(rules.low_supply_rule, "deprioritize")
+
+    def test_a_center_low_on_a_critical_supply_is_pinged_last(self):
+        self.centers["1 near"].set_low_supplies(["water"])
+        self.assertEqual(self.route(), ["2", "3", "4 far"])
+
+    def test_a_non_critical_flag_does_not_change_routing(self):
+        self.centers["1 near"].set_low_supplies(["fans"])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_deprioritized_centers_are_still_used_if_everyone_is_low(self):
+        for center in self.centers.values():
+            center.set_low_supplies(["water"])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_exclude_never_pings_centers_low_on_a_critical_supply(self):
+        self.use_rule("exclude")
+        for name in ("1 near", "2", "3"):
+            self.centers[name].set_low_supplies(["first_aid"])
+        self.assertEqual(self.route(), ["4 far"])
+
+    def test_exclude_with_nobody_left_tells_the_reporter_to_call(self):
+        self.use_rule("exclude")
+        for center in self.centers.values():
+            center.set_low_supplies(["water"])
+        response = self.client.post(REPORT_URL, {"latitude": "24.852921", "longitude": "67.020605",
+                                                 "victim_status": "unconscious"}, follow=True)
+        self.assertContains(response, "No cooling center is available right now.")
+
+    def test_clearing_the_flag_restores_priority(self):
+        self.centers["1 near"].set_low_supplies(["water"])
+        self.centers["1 near"].set_low_supplies([])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_admin_chooses_which_supplies_are_critical(self):
+        self.use_rule("deprioritize", critical="fans")
+        self.centers["1 near"].set_low_supplies(["fans"])
+        self.assertEqual(self.route(), ["2", "3", "4 far"])
+
+    def test_settings_page_is_a_single_record_with_checkboxes(self):
+        admin_user = User.objects.create_superuser(username="supply_admin", password="TestPass123!")
+        self.client.force_login(admin_user)
+        response = self.client.get(reverse("admin:incidents_dispatchsettings_changelist"))
+        change_url = reverse("admin:incidents_dispatchsettings_change", args=[DispatchSettings.load().pk])
+        self.assertRedirects(response, change_url)
+        self.client.post(change_url, {"critical_supplies": ["water", "shade"], "low_supply_rule": "exclude"})
+        rules = DispatchSettings.load()
+        self.assertEqual((rules.critical_keys(), rules.low_supply_rule), ({"water", "shade"}, "exclude"))
+        self.assertEqual(self.client.get(reverse("admin:incidents_dispatchsettings_add")).status_code, 403)
+        self.assertEqual(DispatchSettings.objects.count(), 1)
