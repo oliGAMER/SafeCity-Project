@@ -37,7 +37,8 @@ class DispatchSettingsForm(forms.ModelForm):
 
     class Meta:
         model = DispatchSettings
-        fields = ["critical_supplies", "low_supply_rule"]
+        fields = ["critical_supplies", "low_supply_rule",
+                  "anonymous_report_limit", "anonymous_report_window_minutes"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -50,6 +51,11 @@ class DispatchSettingsForm(forms.ModelForm):
 @admin.register(DispatchSettings)
 class DispatchSettingsAdmin(admin.ModelAdmin):
     form = DispatchSettingsForm
+    fieldsets = [
+        ("Routing: centers low on supplies", {"fields": ["critical_supplies", "low_supply_rule"]}),
+        ("Spam protection: anonymous emergency reports",
+         {"fields": ["anonymous_report_limit", "anonymous_report_window_minutes"]}),
+    ]
 
     def changelist_view(self, request, extra_context=None):
         # One settings record: go straight to it.

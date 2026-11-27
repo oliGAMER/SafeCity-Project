@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from core.geo import distance_km
@@ -121,6 +122,15 @@ class DispatchSettings(models.Model):
     critical_supplies = models.CharField(max_length=200, blank=True, default="water,first_aid")
     low_supply_rule = models.CharField(
         max_length=20, choices=LowSupplyRule.choices, default=LowSupplyRule.DEPRIORITIZE,
+    )
+    # Spam protection for anonymous emergency reports (decided 28 Nov). 0 turns the limit off.
+    anonymous_report_limit = models.PositiveSmallIntegerField(
+        default=20,
+        help_text="Anonymous reports allowed from one network within the time below. 0 turns the limit off.",
+    )
+    anonymous_report_window_minutes = models.PositiveSmallIntegerField(
+        default=10, validators=[MinValueValidator(1)],
+        help_text="How long the time window is, in minutes.",
     )
 
     class Meta:

@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -14,7 +15,15 @@ REPORT_URL = reverse("incidents:report_emergency")
 DISCLAIMER = "SafeCity supplements, and does not replace, local emergency services."
 
 
-class ReportEmergencyTests(TestCase):
+class FreshCacheTestCase(TestCase):
+    """Clears the anonymous-report counter, so tests don't use up each other's spam limit."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
+
+class ReportEmergencyTests(FreshCacheTestCase):
     """US-4.1: anyone can report a heat emergency with a pin and the person's status."""
 
     @classmethod
@@ -116,7 +125,7 @@ class ReportEmergencyTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
-class AutoRouteTests(TestCase):
+class AutoRouteTests(FreshCacheTestCase):
     """US-4.2: a new report pings the 3 nearest available centers; volunteers see it live."""
 
     @classmethod
@@ -250,7 +259,7 @@ class AutoRouteTests(TestCase):
         self.assertContains(response, "Mine")
 
 
-class LowSupplyRoutingTests(TestCase):
+class LowSupplyRoutingTests(FreshCacheTestCase):
     """US-2.5: centers low on an admin-chosen critical supply are pinged last, or never."""
 
     @classmethod
@@ -258,6 +267,7 @@ class LowSupplyRoutingTests(TestCase):
         cls.volunteer = User.objects.create_user(username="supply_volunteer", password="TestPass123!", role="volunteer")
 
     def setUp(self):
+        super().setUp()
         self.centers = {
             name: CoolingCenter.objects.create(
                 name=name, manager=self.volunteer, address="Karachi", capacity=30,
@@ -324,8 +334,77 @@ class LowSupplyRoutingTests(TestCase):
         response = self.client.get(reverse("admin:incidents_dispatchsettings_changelist"))
         change_url = reverse("admin:incidents_dispatchsettings_change", args=[DispatchSettings.load().pk])
         self.assertRedirects(response, change_url)
-        self.client.post(change_url, {"critical_supplies": ["water", "shade"], "low_supply_rule": "exclude"})
+        self.client.post(change_url, {"critical_supplies": ["water", "shade"], "low_supply_rule": "exclude",
+                                      "anonymous_report_limit": 20, "anonymous_report_window_minutes": 10})
         rules = DispatchSettings.load()
         self.assertEqual((rules.critical_keys(), rules.low_supply_rule), ({"water", "shade"}, "exclude"))
         self.assertEqual(self.client.get(reverse("admin:incidents_dispatchsettings_add")).status_code, 403)
         self.assertEqual(DispatchSettings.objects.count(), 1)
+
+
+class AnonymousReportLimitTests(FreshCacheTestCase):
+    """Spam protection: one network can send only a set number of anonymous reports in a time window."""
+
+    DATA = {"latitude": "24.852921", "longitude": "67.020605", "victim_status": "conscious", "note": ""}
+
+    def setUp(self):
+        super().setUp()
+        self.set_limit(2)
+
+    def set_limit(self, limit, minutes=10):
+        rules = DispatchSettings.load()
+        rules.anonymous_report_limit, rules.anonymous_report_window_minutes = limit, minutes
+        rules.save()
+
+    def report(self, client=None, data=None):
+        return (client or self.client).post(REPORT_URL, data or self.DATA)
+
+    def test_anonymous_reports_over_the_limit_are_blocked_with_call_buttons(self):
+        self.report()
+        self.report()
+        response = self.report()
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, "Your report was <strong>not</strong> sent.", status_code=429)
+        self.assertContains(response, 'href="tel:1122"', status_code=429)
+        self.assertEqual(IncidentReport.objects.count(), 2)
+
+    def test_each_network_has_its_own_limit(self):
+        self.report()
+        self.report()
+        other_network = self.client_class(HTTP_CF_CONNECTING_IP="203.0.113.9")
+        self.assertEqual(self.report(other_network).status_code, 302)
+        self.assertEqual(IncidentReport.objects.count(), 3)
+
+    def test_logged_in_users_are_never_limited(self):
+        worker = User.objects.create_user(username="limit_worker", password="TestPass123!", role="worker")
+        self.client.force_login(worker)
+        for _ in range(3):
+            self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(IncidentReport.objects.filter(reporter=worker).count(), 3)
+
+    def test_invalid_forms_do_not_use_up_the_limit(self):
+        for _ in range(2):
+            self.assertEqual(self.report(data={"victim_status": "conscious"}).status_code, 200)
+        self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(self.report().status_code, 302)
+
+    def test_a_limit_of_zero_turns_it_off(self):
+        self.set_limit(0)
+        for _ in range(3):
+            self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(IncidentReport.objects.count(), 3)
+
+    def test_the_counter_resets_when_the_window_ends(self):
+        self.report()
+        self.report()
+        self.assertEqual(self.report().status_code, 429)
+        cache.clear()  # Stands in for the window ending: the counter expires from the cache.
+        self.assertEqual(self.report().status_code, 302)
+
+    def test_admin_settings_show_the_spam_section(self):
+        admin_user = User.objects.create_superuser(username="limit_admin", password="TestPass123!")
+        self.client.force_login(admin_user)
+        change_url = reverse("admin:incidents_dispatchsettings_change", args=[DispatchSettings.load().pk])
+        response = self.client.get(change_url)
+        self.assertContains(response, "Spam protection: anonymous emergency reports")
+        self.assertContains(response, 'name="anonymous_report_limit"')

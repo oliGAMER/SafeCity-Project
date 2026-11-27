@@ -179,6 +179,19 @@ Tests in `incidents/tests.py`.
 | TC-4.2-06 | Workers get 403, guests must log in; pings are visible read-only in Django admin | Auto | `test_workers_get_403_and_guests_must_log_in`, `test_pings_show_in_django_admin_read_only` | 403 / login page; pings listed in the report | Pass (local) |
 | TC-4.2-07 | A new request appears on the volunteer's page within 15 seconds without clicking | Manual | Volunteer opens Emergency requests; someone sends a report; wait | The new request appears on its own | Pass (24 Nov, local) |
 
+## Spam limit for anonymous reports
+
+Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default 20 reports per 10 minutes).
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-SPAM-01 | Anonymous reports over the limit are blocked, with call buttons | Auto | `AnonymousReportLimitTests`: `test_anonymous_reports_over_the_limit_are_blocked_with_call_buttons` | HTTP 429, "Your report was not sent", Rescue 1122 link; no extra report saved | Pass (local, 257 tests) |
+| TC-SPAM-02 | Each network has its own limit | Auto | `test_each_network_has_its_own_limit` | A different network can still report | Pass (local) |
+| TC-SPAM-03 | Logged-in users and invalid forms don't count | Auto | `test_logged_in_users_are_never_limited`, `test_invalid_forms_do_not_use_up_the_limit` | All logged-in reports saved; failed forms don't use up the limit | Pass (local) |
+| TC-SPAM-04 | A limit of 0 turns it off; the counter resets after the window | Auto | `test_a_limit_of_zero_turns_it_off`, `test_the_counter_resets_when_the_window_ends` | Unlimited reports at 0; reporting works again after the window | Pass (local) |
+| TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
+| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run yet |
+
 ## Layout and navigation
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
