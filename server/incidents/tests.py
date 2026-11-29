@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
@@ -47,6 +49,12 @@ class ReportEmergencyTests(FreshCacheTestCase):
         self.assertContains(response, 'id="use-my-location"')
         self.assertContains(response, 'name="victim_status"', count=3)
         self.assertContains(response, "Send report")
+
+    def test_page_has_a_fallback_if_the_map_fails(self):
+        response = self.client.get(REPORT_URL)
+        self.assertContains(response, 'id="report-map-fallback"')
+        self.assertContains(response, '<strong>Map loading…</strong>', html=False)
+        self.assertContains(response, "data-report-form")
 
     def test_bystander_can_report_without_an_account(self):
         response = self.client.post(REPORT_URL, self.valid_data())
@@ -100,10 +108,20 @@ class ReportEmergencyTests(FreshCacheTestCase):
 
     # Privacy: the confirmation address can't be guessed
     def test_confirmation_address_uses_a_random_code(self):
-        self.client.post(REPORT_URL, self.valid_data())
+        response = self.client.post(REPORT_URL, self.valid_data())
         report = IncidentReport.objects.get()
-        self.assertIn(str(report.public_id), reverse("incidents:report_received", args=[report.public_id]))
+        self.assertRedirects(response, f"/incidents/{report.public_id}/")
         self.assertEqual(self.client.get(f"/incidents/{report.pk}/").status_code, 404)
+
+    def test_note_is_escaped(self):
+        response = self.client.post(REPORT_URL, self.valid_data(note="<script>alert(1)</script>"), follow=True)
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertNotContains(response, "<script>alert(1)</script>", html=False)
+
+    def test_confirmation_does_not_show_the_pin(self):
+        response = self.client.post(REPORT_URL, self.valid_data(), follow=True)
+        self.assertNotContains(response, "24.852921")
+        self.assertNotContains(response, "67.020605")
 
     def test_unknown_code_is_not_found(self):
         response = self.client.get(reverse("incidents:report_received", args=["00000000-0000-0000-0000-000000000000"]))
@@ -123,6 +141,20 @@ class ReportEmergencyTests(FreshCacheTestCase):
         self.client.force_login(admin_user)
         response = self.client.get(reverse("admin:incidents_incidentreport_delete", args=[report.pk]))
         self.assertEqual(response.status_code, 403)
+
+    def test_admin_is_view_only(self):
+        admin_user = User.objects.create_superuser(username="view_admin", password="TestPass123!")
+        self.client.post(REPORT_URL, self.valid_data(note="Near the bus stop"))
+        report = IncidentReport.objects.get()
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get(reverse("admin:incidents_incidentreport_add")).status_code, 403)
+        change_url = reverse("admin:incidents_incidentreport_change", args=[report.pk])
+        page = self.client.get(change_url)
+        self.assertContains(page, "Near the bus stop")
+        self.assertNotContains(page, 'name="_save"')
+        self.client.post(change_url, {"note": "Changed", "latitude": "0", "longitude": "0"})
+        report.refresh_from_db()
+        self.assertEqual((report.note, str(report.latitude)), ("Near the bus stop", "24.852921"))
 
 
 class AutoRouteTests(FreshCacheTestCase):
@@ -151,11 +183,26 @@ class AutoRouteTests(FreshCacheTestCase):
 
     # Criteria 1-3: who gets pinged
     def test_the_three_nearest_available_centers_are_pinged(self):
-        for name, lat in (("1 km", "24.860000"), ("2 km", "24.870000"), ("3 km", "24.880000"), ("4 km", "24.890000")):
+        # Created farthest first, so this fails if the sort by distance is removed.
+        for name, lat in (("4 km", "24.890000"), ("3 km", "24.880000"), ("2 km", "24.870000"), ("1 km", "24.860000")):
             self.make_center(name, lat)
         self.report()
         self.assertEqual(self.pinged_names(), ["1 km", "2 km", "3 km"])
-        self.assertAlmostEqual(float(IncidentReport.objects.get().pings.first().distance_km), 1.2, places=0)
+        self.assertEqual(str(IncidentReport.objects.get().pings.first().distance_km), "1.23")
+
+    def test_centers_not_run_by_a_volunteer_are_not_pinged(self):
+        self.make_center("Admin's center", "24.853000", manager=self.worker)
+        self.make_center("Volunteer's center", "24.880000")
+        self.report()
+        self.assertEqual(self.pinged_names(), ["Volunteer's center"])
+
+    def test_a_routing_error_still_saves_the_report_and_says_call(self):
+        self.make_center("Near", "24.860000")
+        with mock.patch("incidents.views.route_incident", side_effect=RuntimeError("boom")), \
+                self.assertLogs("incidents.views", level="ERROR"):
+            response = self.report()
+        self.assertEqual(IncidentReport.objects.count(), 1)
+        self.assertContains(response, "No cooling center is available right now.")
 
     def test_unavailable_centers_are_never_pinged(self):
         self.make_center("Open", "24.880000")
@@ -229,8 +276,15 @@ class AutoRouteTests(FreshCacheTestCase):
         self.make_center("Mine", "24.860000")
         self.report()
         self.client.force_login(self.volunteer)
-        data = self.client.get(reverse("incidents:emergency_requests_data")).json()
-        self.assertEqual(data["pings"], [DispatchPing.objects.get().id])
+        response = self.client.get(reverse("incidents:emergency_requests_data"))
+        self.assertEqual(response.json()["pings"], [DispatchPing.objects.get().id])
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_requests_page_warns_when_the_connection_is_lost(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("incidents:emergency_requests"))
+        self.assertContains(response, 'id="requests-connection"')
+        self.assertContains(response, "Can't reach SafeCity.")
 
     def test_requests_page_refreshes_itself(self):
         self.client.force_login(self.volunteer)

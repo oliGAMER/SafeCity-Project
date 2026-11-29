@@ -16,7 +16,7 @@
         </div>
     </div>
 
-    <form method="post" novalidate>
+    <form method="post" novalidate data-report-form>
         {% csrf_token %}
         {% include "core/partials/form_errors.html" %}
         {{ form.latitude }}{{ form.longitude }}
@@ -36,7 +36,10 @@
                     <span class="form-text m-0" id="pin-message" role="status">Tap the map where the person is.</span>
                 </div>
             </div>
-            <noscript><p class="mb-0">The map needs JavaScript. Please call Rescue 1122 or Edhi 115 instead.</p></noscript>
+            {% comment %} Shown until report_map.js hides it, so it stays if the map can't load (or JavaScript is off). {% endcomment %}
+            <p class="mb-0" id="report-map-fallback">
+                <strong>Map loading…</strong> If it doesn't appear, call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a> now.
+            </p>
         </fieldset>
 
         {% include "core/partials/field.html" with field=form.victim_status %}

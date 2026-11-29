@@ -13,8 +13,9 @@
         [Number(mapEl.dataset.north), Number(mapEl.dataset.east)]
     );
 
-    // Leaflet needs to measure the map, so show it before creating it.
+    // Leaflet needs to measure the map, so show it before creating it, and hide the fallback.
     document.getElementById("report-map-wrap").hidden = false;
+    document.getElementById("report-map-fallback").hidden = true;
 
     const map = L.map(mapEl, { maxBounds: karachi.pad(0.2), minZoom: 8 });
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -72,5 +73,17 @@
             },
             { enableHighAccuracy: true, timeout: 10000 }
         );
+    });
+})();
+
+// Send only once: a double tap would save two reports and ping centers twice.
+// Separate from the map code, so it works even if the map fails to load.
+(function () {
+    const form = document.querySelector("form[data-report-form]");
+    if (!form) return;
+    form.addEventListener("submit", function () {
+        const send = form.querySelector('button[type="submit"]');
+        send.disabled = true;
+        send.textContent = "Sending…";
     });
 })();
