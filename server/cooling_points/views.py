@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
@@ -154,35 +155,38 @@ def update_live_status(request, center_id):
     """Volunteers set Open / Full / Closed and the number of people inside (US-2.4).
 
     The form sends any of: "status", "occupancy" (a number), or "change" (+1 or -1
-    from the − / + buttons). Only the volunteer's own, unarchived centers can be changed.
+    from the − / + buttons). Only the volunteer's own approved, unarchived centers can be changed.
+    The row is locked while it changes, so two quick taps both count.
     """
-    center = get_object_or_404(
-        CoolingCenter,
-        pk=center_id,
-        manager=request.user,
-        is_archived=False,
-    )
     status = request.POST.get("status") or None
     change = request.POST.get("change")
     occupancy = request.POST.get("occupancy", "").strip()
-    try:
-        if change in ("1", "-1"):
-            new_occupancy = center.current_occupancy + int(change)
-        elif occupancy:
-            new_occupancy = int(occupancy)
-        else:
-            new_occupancy = None
-        center.set_live_status(status=status, occupancy=new_occupancy)
-    except ValueError:
-        messages.error(request, "Enter the number of people as a whole number.")
-    except ValidationError as error:
-        messages.error(request, " ".join(error.messages))
-    else:
-        messages.success(
-            request,
-            f"{center.name}: {center.get_status_display()}, "
-            f"{center.current_occupancy} of {center.capacity} people inside.",
+    with transaction.atomic():
+        center = get_object_or_404(
+            CoolingCenter.objects.select_for_update(),
+            pk=center_id,
+            manager=request.user,
+            is_archived=False,
+            approval_status="approved",
         )
+        try:
+            if change in ("1", "-1"):
+                new_occupancy = center.current_occupancy + int(change)
+            elif occupancy:
+                new_occupancy = int(occupancy)
+            else:
+                new_occupancy = None
+            center.set_live_status(status=status, occupancy=new_occupancy)
+        except ValueError:
+            messages.error(request, "Enter the number of people as a whole number.")
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            messages.success(
+                request,
+                f"{center.name}: {center.get_status_display()}, "
+                f"{center.current_occupancy} of {center.capacity} people inside.",
+            )
     return redirect("cooling_points:my_cooling_centers")
 
 

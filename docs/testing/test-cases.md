@@ -157,13 +157,14 @@ Tests in `incidents/tests.py`.
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
 |---|---|---|---|---|---|
-| TC-4.1-01 | Guests can open the report page; it has the map, three statuses, Send and the disclaimer | Auto | `ReportEmergencyTests`: `test_guests_can_open_the_report_page`, `test_page_has_the_map_three_statuses_and_send` | 200, all present | Pass (local, 206 tests) |
+| TC-4.1-01 | Guests can open the report page; it has the map, three statuses, Send and the disclaimer | Auto | `ReportEmergencyTests`: `test_guests_can_open_the_report_page`, `test_page_has_the_map_three_statuses_and_send`, `test_page_has_a_fallback_if_the_map_fails` | 200, all present; "call 1122" fallback until the map loads | Pass (local, 210 tests) |
 | TC-4.1-02 | A bystander reports without an account; a logged-in worker is recorded as reporter | Auto | `test_bystander_can_report_without_an_account`, `test_logged_in_worker_is_recorded_as_reporter` | Report saved as Open | Pass (local) |
 | TC-4.1-03 | Pin and status are required, the pin must be inside Karachi, the note is optional | Auto | `test_pin_is_required`, `test_status_is_required`, `test_pin_outside_karachi_is_rejected`, `test_note_is_optional_and_kept` | Clear error and nothing saved, or saved with the note | Pass (local) |
 | TC-4.1-04 | The report records the risk zone its pin falls in | Auto | `test_report_is_linked_to_the_zone_it_falls_in` | Smallest active zone containing the pin | Pass (local) |
-| TC-4.1-05 | Confirmation shows the report number and the disclaimer; its address can't be guessed | Auto | `test_confirmation_shows_the_number_and_the_disclaimer`, `test_confirmation_address_uses_a_random_code`, `test_unknown_code_is_not_found`, `test_report_button_on_home_but_not_after_reporting` | Number and disclaimer shown; `/incidents/<number>/` is 404 | Pass (local) |
+| TC-4.1-05 | Confirmation shows the report number and the disclaimer; its address can't be guessed | Auto | `test_confirmation_shows_the_number_and_the_disclaimer`, `test_confirmation_address_uses_a_random_code`, `test_unknown_code_is_not_found`, `test_report_button_on_home_but_not_after_reporting`, `test_note_is_escaped`, `test_confirmation_does_not_show_the_pin` | Number and disclaimer shown; `/incidents/<number>/` is 404; note escaped; no pin shown | Pass (local) |
 | TC-4.1-06 | Report in 3 taps as a guest | Manual | Home → Report an emergency → tap the map → tap a status → Send report | Confirmation page with the report number | Pass (24 Nov, local) |
 | TC-4.1-07 | Report on a phone with "Use my location" | Manual | On the live site (HTTPS) in a phone browser | Pin placed at your location; report sent | ✏️ |
+| TC-4.1-08 | Reports are view-only in Django admin: no adding, editing or deleting | Auto | `test_admin_is_view_only`, `test_incidents_cannot_be_deleted_in_django_admin` | Add and delete 403; change page has no Save; a POST changes nothing | Pass (local) |
 
 ## US-4.2 Auto-route to nearest centers
 
@@ -171,11 +172,11 @@ Tests in `incidents/tests.py`.
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
 |---|---|---|---|---|---|
-| TC-4.2-01 | The 3 nearest available centers are pinged, with their distance | Auto | `AutoRouteTests`: `test_the_three_nearest_available_centers_are_pinged` | Nearest 3 pinged, distance stored | Pass (local, 235 tests) |
+| TC-4.2-01 | The 3 nearest available centers are pinged, with their distance | Auto | `AutoRouteTests`: `test_the_three_nearest_available_centers_are_pinged`, `test_centers_not_run_by_a_volunteer_are_not_pinged` | Nearest 3 pinged (even when created farthest first), distance stored to 2 decimals; only volunteers' centers | Pass (local, 248 tests) |
 | TC-4.2-02 | Full, closed, at-capacity, pending and archived centers are never pinged | Auto | `test_unavailable_centers_are_never_pinged` | Only the open center with room is pinged | Pass (local) |
-| TC-4.2-03 | Fewer than 3 available pings only those; none tells the reporter to call | Auto | `test_fewer_than_three_available_pings_only_those`, `test_no_available_center_tells_the_reporter_to_call` | Report saved; "No cooling center is available right now" with Rescue 1122 | Pass (local) |
+| TC-4.2-03 | Fewer than 3 available pings only those; none tells the reporter to call | Auto | `test_fewer_than_three_available_pings_only_those`, `test_no_available_center_tells_the_reporter_to_call`, `test_a_routing_error_still_saves_the_report_and_says_call` | Report saved; "No cooling center is available right now" with Rescue 1122, even if routing fails | Pass (local) |
 | TC-4.2-04 | The reporter sees which centers were pinged; a center is pinged once per report | Auto | `test_reporter_sees_which_centers_were_pinged`, `test_a_center_is_pinged_only_once_per_report` | Center names and distances shown; duplicate refused | Pass (local) |
-| TC-4.2-05 | Volunteers see their own centers' requests: status, distance, note, location, newest and nearest first | Auto | `test_volunteer_sees_pings_for_their_own_centers_only`, `test_request_shows_status_distance_note_and_location`, `test_requests_are_newest_first_then_nearest`, `test_requests_data_lists_the_pending_ping_ids`, `test_requests_page_refreshes_itself`, `test_volunteer_sidebar_links_to_requests` | As described | Pass (local) |
+| TC-4.2-05 | Volunteers see their own centers' requests: status, distance, note, location, newest and nearest first | Auto | `test_volunteer_sees_pings_for_their_own_centers_only`, `test_request_shows_status_distance_note_and_location`, `test_requests_are_newest_first_then_nearest`, `test_requests_data_lists_the_pending_ping_ids`, `test_requests_page_refreshes_itself`, `test_requests_page_warns_when_the_connection_is_lost`, `test_volunteer_sidebar_links_to_requests` | As described | Pass (local) |
 | TC-4.2-06 | Workers get 403, guests must log in; pings are visible read-only in Django admin | Auto | `test_workers_get_403_and_guests_must_log_in`, `test_pings_show_in_django_admin_read_only` | 403 / login page; pings listed in the report | Pass (local) |
 | TC-4.2-07 | A new request appears on the volunteer's page within 15 seconds without clicking | Manual | Volunteer opens Emergency requests; someone sends a report; wait | The new request appears on its own | Pass (24 Nov, local) |
 

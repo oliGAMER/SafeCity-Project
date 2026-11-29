@@ -31,10 +31,11 @@
         </div>
     </div>
 
-    <div class="sc-panel">
+    {% comment %} nearby_map.js refreshes the status and people inside from data-refresh-url every 10 s (US-2.4).
+       It sits on the panel, so an empty list still checks and reloads when the first center is approved. {% endcomment %}
+    <div class="sc-panel" id="nearby-list" data-refresh-url="{% url 'cooling_points:nearby_centers_data' %}">
     {% if centers %}
-        {% comment %} nearby_map.js refreshes the status and people inside from data-refresh-url every 10 s (US-2.4). {% endcomment %}
-        <ol class="list-group list-group-flush" id="nearby-list" data-refresh-url="{% url 'cooling_points:nearby_centers_data' %}">
+        <ol class="list-group list-group-flush">
         {% for center in centers %}
             <li class="list-group-item py-3" data-center-id="{{ center.id }}"
                 data-center-lat="{{ center.latitude|stringformat:'s' }}" data-center-lng="{{ center.longitude|stringformat:'s' }}"

@@ -120,8 +120,10 @@ class CoolingCenter(models.Model):
         """Update the status and/or the number of people inside (US-2.4).
 
         People inside must stay between 0 and capacity. If occupancy reaches capacity
-        and the volunteer didn't pick a status, an Open center switches to Full.
+        and the volunteer didn't pick a status, an Open center switches to Full. A center
+        that was Full at capacity reopens when someone leaves; a Full chosen below capacity stays.
         """
+        was_at_capacity = self.current_occupancy >= self.capacity
         if occupancy is not None:
             if not 0 <= occupancy <= self.capacity:
                 raise ValidationError(
@@ -134,6 +136,9 @@ class CoolingCenter(models.Model):
             self.status = status
         elif self.status == "open" and self.current_occupancy >= self.capacity:
             self.status = "full"
+        elif self.status == "full" and was_at_capacity and self.current_occupancy < self.capacity:
+            # Full only because it reached capacity, so someone leaving reopens it.
+            self.status = "open"
         self.save(update_fields=["status", "current_occupancy"])
 
     # for string representation of the obj

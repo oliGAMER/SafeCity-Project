@@ -12,6 +12,10 @@
         </div>
     </div>
 
+    <p class="alert alert-warning" id="requests-connection" role="status" hidden>
+        Can't reach SafeCity. Retrying every 10 seconds; keep this page open.
+    </p>
+
     <div id="emergency-requests" data-refresh-url="{% url 'incidents:emergency_requests_data' %}"
          data-ping-ids="{% for ping in pings %}{{ ping.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
     {% if pings %}

@@ -1,12 +1,17 @@
+import logging
+
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 
 from core.decorators import role_required
 
 from .dispatch import route_incident
 from .forms import IncidentReportForm
 from .models import DispatchPing, IncidentReport, zone_for_point
+
+logger = logging.getLogger(__name__)
 
 
 def report_emergency(request):
@@ -18,9 +23,14 @@ def report_emergency(request):
             if request.user.is_authenticated:
                 report.reporter = request.user
             report.risk_zone = zone_for_point(report.latitude, report.longitude)
-            with transaction.atomic():
-                report.save()
-                route_incident(report)  # US-4.2: ping the nearest available centers.
+            report.save()
+            # US-4.2: ping the nearest available centers. The report is already saved, so if
+            # routing fails the reporter still gets the confirmation and the "call 1122" message.
+            try:
+                with transaction.atomic():
+                    route_incident(report)
+            except Exception:
+                logger.exception("Routing failed for incident report %s", report.pk)
             return redirect("incidents:report_received", public_id=report.public_id)
     else:
         form = IncidentReportForm()
@@ -49,6 +59,7 @@ def emergency_requests(request):
     return render(request, "incidents/emergency_requests.html", {"pings": pings})
 
 
+@never_cache
 @role_required("volunteer")
 def emergency_requests_data(request):
     """The pending ping ids as JSON, so the page reloads itself when a new one arrives."""
@@ -59,4 +70,4 @@ def pending_pings_for(volunteer):
     """Newest emergency first; within one emergency, the volunteer's nearest center first."""
     return DispatchPing.objects.filter(
         center__manager=volunteer, response=DispatchPing.Response.PENDING,
-    ).order_by("-incident__created_at", "distance_km")
+    ).order_by("-incident__created_at", "distance_km", "id")  # id: same order every time, even on ties
