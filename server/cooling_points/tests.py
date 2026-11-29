@@ -911,6 +911,47 @@ class LiveStatusTests(TestCase):
         self.assertContains(response, f'data-center-id="{self.center.id}"')
         self.assertContains(response, "0 of 3</span> people inside")
 
+    # Review on #27: Full reopens, and only approved centers can be changed
+    def test_plus_to_capacity_switches_to_full(self):
+        for _ in range(3):
+            self.post({"change": "1"})
+        self.assertEqual((self.center.current_occupancy, self.center.status), (3, "full"))
+
+    def test_minus_from_full_at_capacity_reopens(self):
+        for _ in range(3):
+            self.post({"change": "1"})
+        response = self.post({"change": "-1"})
+        self.assertEqual((self.center.current_occupancy, self.center.status), (2, "open"))
+        self.assertContains(response, "Gulshan: Open, 2 of 3 people inside.")
+
+    def test_full_chosen_below_capacity_stays_full(self):
+        self.post({"status": "full", "occupancy": "2"})
+        self.post({"change": "-1"})
+        self.assertEqual((self.center.current_occupancy, self.center.status), (1, "full"))
+
+    def test_pending_and_rejected_centers_cannot_be_changed(self):
+        self.client.force_login(self.volunteer)
+        for approval in ("pending", "rejected"):
+            center = self.make_center(approval.title(), approval_status=approval, status="closed")
+            url = reverse("cooling_points:update_live_status", args=[center.id])
+            self.assertEqual(self.client.post(url, {"status": "open"}).status_code, 404)
+            center.refresh_from_db()
+            self.assertEqual(center.status, "closed")
+
+    def test_my_centers_hides_controls_until_approved(self):
+        pending = self.make_center("Pending", approval_status="pending", status="closed")
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        pending_url = reverse("cooling_points:update_live_status", args=[pending.id])
+        self.assertNotContains(response, f'action="{pending_url}"')
+        self.assertContains(response, "Available once approved", count=1)
+
+    def test_empty_nearby_page_still_refreshes(self):
+        CoolingCenter.objects.all().delete()
+        response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
+        self.assertContains(response, "No cooling centers yet")
+        self.assertContains(response, f'id="nearby-list" data-refresh-url="{reverse("cooling_points:nearby_centers_data")}"')
+
     def test_my_centers_has_status_buttons_and_counter(self):
         self.client.force_login(self.volunteer)
         response = self.client.get(reverse("cooling_points:my_cooling_centers"))

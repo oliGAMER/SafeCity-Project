@@ -35,6 +35,8 @@
                             <span class="sc-cell-sub">{{ center.address }}</span>
                         </td>
                         <td>
+                            {# Live controls only for approved centers (review on #27). #}
+                            {% if center.approval_status == "approved" %}
                             <form method="post" action="{% url 'cooling_points:update_live_status' center.id %}" class="sc-live sc-occupancy">
                                 {% csrf_token %}
                                 <button type="submit" name="change" value="-1" class="btn btn-outline-dark"
@@ -47,9 +49,13 @@
                                     <span aria-hidden="true">+</span><span class="visually-hidden">One person arrived at {{ center.name }}</span>
                                 </button>
                             </form>
+                            {% else %}
+                            <span class="sc-num">{{ center.current_occupancy }} / {{ center.capacity }}</span>
+                            {% endif %}
                         </td>
                         <td>
                             <span class="sc-badge sc-badge--{{ center.status }}">{{ center.get_status_display }}</span>
+                            {% if center.approval_status == "approved" %}
                             <form method="post" action="{% url 'cooling_points:update_live_status' center.id %}"
                                   class="sc-live btn-group mt-2" role="group" aria-label="Status of {{ center.name }}">
                                 {% csrf_token %}
@@ -59,6 +65,9 @@
                                             {% if center.status == value %}aria-pressed="true"{% endif %}>{{ label }}</button>
                                 {% endfor %}
                             </form>
+                            {% else %}
+                            <span class="sc-cell-sub">Available once approved</span>
+                            {% endif %}
                         </td>
                         <td>
                             <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
