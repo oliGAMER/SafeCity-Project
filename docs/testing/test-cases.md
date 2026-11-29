@@ -102,17 +102,17 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.6-06 | Map and list on a phone | Manual | Open the page in device mode | Map above the list; text and buttons readable | Pass (17 Nov, local) |
 | TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | ✏️ |
 
-## Re-approval after edits
+## US-2.3 Re-approval after edits
 
 Changing the name, address or map pin of an approved center sends it back to an admin (decided 22 Nov, Trello card "Re-approve centers after address or pin changes").
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
 |---|---|---|---|---|---|
-| TC-RA-01 | Hours or capacity changes keep the approval; retyping the same pin too | Auto | `ReapprovalAfterEditTests`: `test_changing_hours_keeps_the_approval`, `test_retyping_the_same_pin_keeps_the_approval` | Still approved; "Changes saved." | Pass (local, 200 tests) |
-| TC-RA-02 | Moving the pin, or changing the name or address, sends it back | Auto | `test_moving_the_pin_sends_it_back_for_approval`, `test_changing_the_name_or_address_sends_it_back` | Pending again, old decision cleared, hidden from the map, notice shown | Pass (local) |
-| TC-RA-03 | Editing a rejected center resubmits it; pending stays pending | Auto | `test_editing_a_rejected_center_resubmits_it`, `test_editing_a_pending_center_keeps_it_pending` | Rejected becomes pending; pending unchanged | Pass (local) |
-| TC-RA-04 | The sent-back center is in the admin's queue | Auto | `test_sent_back_center_is_in_the_admin_queue` | Listed under Pending centers | Pass (local) |
-| TC-RA-05 | The edit page warns before saving | Auto | `test_edit_page_warns_before_saving` | Warning on approved and rejected centers only | Pass (local) |
+| TC-2.3-05 | Hours, capacity or amenities changes keep the approval; retyping the same pin too; an invalid edit changes nothing | Auto | `ReapprovalAfterEditTests`: `test_changing_hours_keeps_the_approval`, `test_changing_capacity_or_amenities_keeps_the_approval`, `test_retyping_the_same_pin_keeps_the_approval`, `test_an_invalid_edit_changes_nothing`, `test_reviewed_fields_are_name_address_and_pin`, `test_unchanged_amenities_are_not_counted_as_changed` | Still approved; "Changes saved." | Pass (local, 205 tests) |
+| TC-2.3-06 | Moving the pin, or changing the name or address, sends it back | Auto | `test_moving_the_pin_sends_it_back_for_approval`, `test_changing_the_name_or_address_sends_it_back` | Pending again, old decision cleared, hidden from the map, notice shown | Pass (local) |
+| TC-2.3-07 | Editing a rejected center resubmits it with the old reason shown; pending stays pending | Auto | `test_editing_a_rejected_center_resubmits_it`, `test_admin_queue_shows_the_old_rejection_reason`, `test_editing_a_pending_center_keeps_it_pending` | Rejected becomes pending, "Rejected before: …" on My centers and the admin queue; pending unchanged | Pass (local) |
+| TC-2.3-08 | The sent-back center is in the admin's queue | Auto | `test_sent_back_center_is_in_the_admin_queue` | Listed under Pending centers | Pass (local) |
+| TC-2.3-09 | The edit page warns before saving | Auto | `test_edit_page_warns_before_saving` | Warning on approved and rejected centers only | Pass (local) |
 
 ## US-3.1 Manage risk zones
 

@@ -116,12 +116,16 @@ class CoolingCenter(models.Model):
         )
 
     def send_back_for_review(self):
-        """Put the center back in the admin's pending queue. The old decision is cleared,
-        so the volunteer's home page no longer shows it as approved or rejected.
-        Call save() afterwards (the edit view saves the form and this together)."""
+        """Put the center back in the admin's pending queue.
+
+        A resubmitted rejected center keeps the rejection reason and date, so the admin
+        and the volunteer can see why it was rejected before. An approved center's old
+        approval is cleared. Call save() afterwards (the edit view saves the form and this together).
+        """
+        if self.approval_status != "rejected":
+            self.review_reason = ""
+            self.reviewed_at = None
         self.approval_status = "pending"
-        self.review_reason = ""
-        self.reviewed_at = None
 
     def record_decision(self, approval_status, reason):
         """Approve or reject this center, keeping the admin's reason and the time."""
