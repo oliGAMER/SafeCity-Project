@@ -38,6 +38,12 @@ class ReportEmergencyTests(TestCase):
         self.assertContains(response, 'name="victim_status"', count=3)
         self.assertContains(response, "Send report")
 
+    def test_page_has_a_fallback_if_the_map_fails(self):
+        response = self.client.get(REPORT_URL)
+        self.assertContains(response, 'id="report-map-fallback"')
+        self.assertContains(response, '<strong>Map loading…</strong>', html=False)
+        self.assertContains(response, "data-report-form")
+
     def test_bystander_can_report_without_an_account(self):
         response = self.client.post(REPORT_URL, self.valid_data())
         report = IncidentReport.objects.get()
@@ -90,10 +96,20 @@ class ReportEmergencyTests(TestCase):
 
     # Privacy: the confirmation address can't be guessed
     def test_confirmation_address_uses_a_random_code(self):
-        self.client.post(REPORT_URL, self.valid_data())
+        response = self.client.post(REPORT_URL, self.valid_data())
         report = IncidentReport.objects.get()
-        self.assertIn(str(report.public_id), reverse("incidents:report_received", args=[report.public_id]))
+        self.assertRedirects(response, f"/incidents/{report.public_id}/")
         self.assertEqual(self.client.get(f"/incidents/{report.pk}/").status_code, 404)
+
+    def test_note_is_escaped(self):
+        response = self.client.post(REPORT_URL, self.valid_data(note="<script>alert(1)</script>"), follow=True)
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertNotContains(response, "<script>alert(1)</script>", html=False)
+
+    def test_confirmation_does_not_show_the_pin(self):
+        response = self.client.post(REPORT_URL, self.valid_data(), follow=True)
+        self.assertNotContains(response, "24.852921")
+        self.assertNotContains(response, "67.020605")
 
     def test_unknown_code_is_not_found(self):
         response = self.client.get(reverse("incidents:report_received", args=["00000000-0000-0000-0000-000000000000"]))
@@ -113,6 +129,20 @@ class ReportEmergencyTests(TestCase):
         self.client.force_login(admin_user)
         response = self.client.get(reverse("admin:incidents_incidentreport_delete", args=[report.pk]))
         self.assertEqual(response.status_code, 403)
+
+    def test_admin_is_view_only(self):
+        admin_user = User.objects.create_superuser(username="view_admin", password="TestPass123!")
+        self.client.post(REPORT_URL, self.valid_data(note="Near the bus stop"))
+        report = IncidentReport.objects.get()
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get(reverse("admin:incidents_incidentreport_add")).status_code, 403)
+        change_url = reverse("admin:incidents_incidentreport_change", args=[report.pk])
+        page = self.client.get(change_url)
+        self.assertContains(page, "Near the bus stop")
+        self.assertNotContains(page, 'name="_save"')
+        self.client.post(change_url, {"note": "Changed", "latitude": "0", "longitude": "0"})
+        report.refresh_from_db()
+        self.assertEqual((report.note, str(report.latitude)), ("Near the bus stop", "24.852921"))
 
 
 class AutoRouteTests(TestCase):
