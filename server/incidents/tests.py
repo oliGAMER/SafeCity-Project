@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -171,11 +173,26 @@ class AutoRouteTests(TestCase):
 
     # Criteria 1-3: who gets pinged
     def test_the_three_nearest_available_centers_are_pinged(self):
-        for name, lat in (("1 km", "24.860000"), ("2 km", "24.870000"), ("3 km", "24.880000"), ("4 km", "24.890000")):
+        # Created farthest first, so this fails if the sort by distance is removed.
+        for name, lat in (("4 km", "24.890000"), ("3 km", "24.880000"), ("2 km", "24.870000"), ("1 km", "24.860000")):
             self.make_center(name, lat)
         self.report()
         self.assertEqual(self.pinged_names(), ["1 km", "2 km", "3 km"])
-        self.assertAlmostEqual(float(IncidentReport.objects.get().pings.first().distance_km), 1.2, places=0)
+        self.assertEqual(str(IncidentReport.objects.get().pings.first().distance_km), "1.23")
+
+    def test_centers_not_run_by_a_volunteer_are_not_pinged(self):
+        self.make_center("Admin's center", "24.853000", manager=self.worker)
+        self.make_center("Volunteer's center", "24.880000")
+        self.report()
+        self.assertEqual(self.pinged_names(), ["Volunteer's center"])
+
+    def test_a_routing_error_still_saves_the_report_and_says_call(self):
+        self.make_center("Near", "24.860000")
+        with mock.patch("incidents.views.route_incident", side_effect=RuntimeError("boom")), \
+                self.assertLogs("incidents.views", level="ERROR"):
+            response = self.report()
+        self.assertEqual(IncidentReport.objects.count(), 1)
+        self.assertContains(response, "No cooling center is available right now.")
 
     def test_unavailable_centers_are_never_pinged(self):
         self.make_center("Open", "24.880000")
@@ -249,8 +266,15 @@ class AutoRouteTests(TestCase):
         self.make_center("Mine", "24.860000")
         self.report()
         self.client.force_login(self.volunteer)
-        data = self.client.get(reverse("incidents:emergency_requests_data")).json()
-        self.assertEqual(data["pings"], [DispatchPing.objects.get().id])
+        response = self.client.get(reverse("incidents:emergency_requests_data"))
+        self.assertEqual(response.json()["pings"], [DispatchPing.objects.get().id])
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_requests_page_warns_when_the_connection_is_lost(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("incidents:emergency_requests"))
+        self.assertContains(response, 'id="requests-connection"')
+        self.assertContains(response, "Can't reach SafeCity.")
 
     def test_requests_page_refreshes_itself(self):
         self.client.force_login(self.volunteer)

@@ -16,9 +16,10 @@ def route_incident(report):
     Starts from CoolingCenter.objects.available_for_dispatch() (approved, not archived,
     Open and below capacity), so Full and Closed centers are never pinged. If fewer are
     available, only those are pinged. If none are, nothing is created and the reporter's
-    page tells them to call emergency services.
+    page tells them to call emergency services. Only centers run by a volunteer are pinged,
+    since only volunteers can see the requests page.
     """
-    centers = list(CoolingCenter.objects.available_for_dispatch())
+    centers = list(CoolingCenter.objects.available_for_dispatch().filter(manager__role="volunteer"))
     for center in centers:
         center.distance_km = distance_km(report.latitude, report.longitude, center.latitude, center.longitude)
     nearest = sorted(centers, key=lambda center: center.distance_km)[:PINGS_PER_INCIDENT]
