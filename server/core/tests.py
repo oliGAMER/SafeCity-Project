@@ -81,7 +81,7 @@ class HomePageLinkTests(TestCase):
         self.assertContains(response, reverse("cooling_points:my_cooling_centers"))
         self.assertContains(response, reverse("cooling_points:register_cooling_center"))
         self.assertNotContains(response, reverse("cooling_points:pending_cooling_centers"))
-        self.assertNotContains(response, reverse("risk_zones:zone_list"))
+        self.assertNotContains(response, f'href="{reverse("risk_zones:zone_list")}"')
 
     def test_admin_sees_pending_centers_and_risk_zones(self):
         self.client.force_login(self.admin_user)
@@ -89,6 +89,20 @@ class HomePageLinkTests(TestCase):
         self.assertContains(response, reverse("cooling_points:pending_cooling_centers"))
         self.assertContains(response, reverse("risk_zones:zone_list"))
         self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))
+
+
+class HomeMapLinkTests(TestCase):
+    """US-3.3: every signed-in role can reach the heat risk map from the home page."""
+
+    def test_every_role_sees_the_map_link(self):
+        for role in ("worker", "volunteer", "admin"):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=f"map_link_{role}", password="test-only-password", role=role
+                )
+                self.client.force_login(user)
+                response = self.client.get(reverse("home"))
+                self.assertContains(response, f'href="{reverse("risk_zones:heat_map")}"')
 
 
 class BaseLayoutTests(TestCase):
@@ -129,7 +143,7 @@ class BaseLayoutTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))
         self.assertNotContains(response, reverse("cooling_points:pending_cooling_centers"))
-        self.assertNotContains(response, reverse("risk_zones:zone_list"))
+        self.assertNotContains(response, f'href="{reverse("risk_zones:zone_list")}"')
 
     def test_current_page_is_marked_in_sidebar(self):
         self.client.force_login(self.volunteer)
