@@ -1,0 +1,37 @@
+{% extends "core/base.html" %}
+
+{% block title %}Report #{{ report.pk }} received{% endblock %}
+
+{% block content %}
+<div class="sc-page-narrow">
+    <div class="sc-page-header">
+        <div>
+            <h1>Report #{{ report.pk }} received</h1>
+            <p>Sent {{ report.created_at|date:"j M Y, g:i a" }}</p>
+        </div>
+    </div>
+
+    <div class="sc-panel mb-3"><div class="sc-panel-body">
+        <dl class="row mb-0">
+            <dt class="col-5">Report number</dt><dd class="col-7"><strong>#{{ report.pk }}</strong></dd>
+            <dt class="col-5">The person</dt><dd class="col-7">{{ report.get_victim_status_display }}</dd>
+            {% if report.note %}<dt class="col-5">Note</dt><dd class="col-7">{{ report.note }}</dd>{% endif %}
+        </dl>
+    </div></div>
+
+    <p>Keep this page open or bookmark it: it's the only link to this report.</p>
+
+    <div class="alert alert-warning" role="note">
+        <div>
+            <strong>SafeCity supplements, and does not replace, local emergency services.</strong>
+            If the person's life is in danger, call Rescue 1122 or Edhi 115 now.
+        </div>
+    </div>
+
+    <h2 class="sc-section-title">While you wait</h2>
+    <p>Move the person to shade, loosen their clothing, and give small sips of water if they are conscious.</p>
+
+    {# No "Report an emergency" button here, so the same emergency isn't reported twice. #}
+    {% include "core/partials/emergency.html" with hide_report=True %}
+</div>
+{% endblock %}
