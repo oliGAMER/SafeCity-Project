@@ -67,6 +67,13 @@
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
+                <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
+                <div><strong>Heat risk map</strong><span>See which parts of the city are at Watch, Warning or Emergency.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
     </ul>
     {% elif user.role == "admin" %}
     <ul class="sc-action-list sc-page-narrow">
@@ -81,6 +88,13 @@
             <a class="sc-action" href="{% url 'risk_zones:zone_list' %}">
                 <i class="bi bi-map" aria-hidden="true"></i>
                 <div><strong>Risk zones</strong><span>Draw, edit and archive the city's heat risk zones.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
+                <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
+                <div><strong>Heat risk map</strong><span>See each zone colored by its current heat severity.</span></div>
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
@@ -100,6 +114,13 @@
             <a class="sc-action" href="{% url 'cooling_points:nearby_cooling_centers' %}">
                 <i class="bi bi-geo-alt" aria-hidden="true"></i>
                 <div><strong>Nearby cooling centers</strong><span>Find water and shade close to you.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
+                <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
+                <div><strong>Heat risk map</strong><span>See how dangerous the heat is in each part of the city.</span></div>
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>

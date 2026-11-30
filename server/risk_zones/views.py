@@ -1,6 +1,9 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
 from core.decorators import role_required
 
@@ -88,3 +91,44 @@ def refresh_weather(request):
     else:
         messages.success(request, f"Weather updated for {len(updated)} zone(s).")
     return redirect("risk_zones:zone_list")
+
+
+# How often the heat-risk map asks for fresh data, in milliseconds (US-3.3).
+MAP_REFRESH_MS = 10_000
+
+
+@login_required
+@require_GET
+def heat_map(request):
+    """The heat-risk map: every active zone as a circle colored by severity."""
+    return render(
+        request,
+        "risk_zones/heat_map.html",
+        {"refresh_ms": MAP_REFRESH_MS, "severities": RiskZone.SEVERITY_CHOICES},
+    )
+
+
+@login_required
+@require_GET
+@never_cache
+def heat_map_data(request):
+    """JSON the map polls: current severity and latest reading of each active zone."""
+    zones = []
+    for zone in RiskZone.objects.filter(is_archived=False).order_by("name"):
+        latitude, longitude = zone.center
+        zones.append(
+            {
+                "id": zone.pk,
+                "name": zone.name,
+                "latitude": latitude,
+                "longitude": longitude,
+                "radius_meters": zone.radius_meters,
+                "severity": zone.current_severity,
+                "severity_label": zone.get_current_severity_display(),
+                "heat_index": float(zone.latest_heat_index) if zone.latest_heat_index is not None else None,
+                "temperature": float(zone.latest_temperature) if zone.latest_temperature is not None else None,
+                "humidity": zone.latest_humidity,
+                "weather_updated_at": zone.weather_updated_at.isoformat() if zone.weather_updated_at else None,
+            }
+        )
+    return JsonResponse({"zones": zones})
