@@ -9,9 +9,11 @@ import urllib.parse
 import urllib.request
 from decimal import Decimal
 
+from django.db import transaction
 from django.utils import timezone
 
 from .models import RiskZone
+from .severity import apply_severity
 
 logger = logging.getLogger(__name__)
 
@@ -80,22 +82,25 @@ def update_zone_weather(zone):
 
     If the weather API fails this raises WeatherError and leaves the zone's last
     reading (and its timestamp) untouched, so the app can keep showing it with its age.
+    After a successful fetch the zone's severity is recalculated (US-3.3).
     """
     latitude, longitude = zone.center
     temperature, humidity = fetch_current_weather(latitude, longitude)
 
-    zone.latest_temperature = Decimal(str(round(temperature, 1)))
-    zone.latest_humidity = round(humidity)
-    zone.latest_heat_index = Decimal(str(heat_index_celsius(temperature, humidity)))
-    zone.weather_updated_at = timezone.now()
-    zone.save(
-        update_fields=[
-            "latest_temperature",
-            "latest_humidity",
-            "latest_heat_index",
-            "weather_updated_at",
-        ]
-    )
+    with transaction.atomic():
+        zone.latest_temperature = Decimal(str(round(temperature, 1)))
+        zone.latest_humidity = round(humidity)
+        zone.latest_heat_index = Decimal(str(heat_index_celsius(temperature, humidity)))
+        zone.weather_updated_at = timezone.now()
+        zone.save(
+            update_fields=[
+                "latest_temperature",
+                "latest_humidity",
+                "latest_heat_index",
+                "weather_updated_at",
+            ]
+        )
+        apply_severity(zone)
     return zone
 
 

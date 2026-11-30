@@ -12,7 +12,8 @@ class Command(BaseCommand):
         for zone in updated:
             self.stdout.write(
                 f"{zone.name}: {zone.latest_temperature} C, "
-                f"{zone.latest_humidity}% humidity, heat index {zone.latest_heat_index} C"
+                f"{zone.latest_humidity}% humidity, heat index {zone.latest_heat_index} C, "
+                f"severity {zone.get_current_severity_display()}"
             )
         for zone, message in failed:
             self.stderr.write(f"{zone.name}: update failed ({message}); keeping the last reading.")
