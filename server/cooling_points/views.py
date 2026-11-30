@@ -126,8 +126,21 @@ def edit_cooling_center(request,center_id):
     if request.method == "POST":
         form = CoolingCenterRegistrationForm(request.POST, instance=center)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Changes saved.")
+            center = form.save(commit=False)
+            sent_back = center.needs_review_after(form.changed_data)
+            was_approved = center.approval_status == "approved"
+            if sent_back:
+                center.send_back_for_review()
+            center.save()
+            if sent_back:
+                # A rejected center was never approved, so no "again" for it.
+                messages.warning(
+                    request,
+                    f"Changes saved. {center.name} is back with an admin for approval, "
+                    f"so workers won't see it until it's approved{' again' if was_approved else ''}.",
+                )
+            else:
+                messages.success(request, "Changes saved.")
             return redirect("cooling_points:my_cooling_centers")
     else:
         form = CoolingCenterRegistrationForm(instance=center)
