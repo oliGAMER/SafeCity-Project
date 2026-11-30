@@ -1,0 +1,60 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Emergency requests{% endblock %}
+{# Wireframe 08. Pending pings for the volunteer's own centers (US-4.2). Accept / decline: US-4.3. #}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Emergency requests</h1>
+            <p>People near your centers who need help. This page checks for new requests every 10 seconds.</p>
+        </div>
+    </div>
+
+    <p class="alert alert-warning" id="requests-connection" role="status" hidden>
+        Can't reach SafeCity. Retrying every 10 seconds; keep this page open.
+    </p>
+
+    <div id="emergency-requests" data-refresh-url="{% url 'incidents:emergency_requests_data' %}"
+         data-ping-ids="{% for ping in pings %}{{ ping.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+    {% if pings %}
+        <ol class="list-unstyled d-grid gap-3">
+        {% for ping in pings %}
+            <li class="sc-panel">
+                <div class="sc-panel-body">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <strong>Report #{{ ping.incident.pk }}</strong>
+                            <span class="sc-cell-sub">Sent {% with ago=ping.sent_at|timesince %}{% if ago == "0 minutes" %}just now{% else %}{{ ago }} ago{% endif %}{% endwith %} to {{ ping.center.name }}</span>
+                        </div>
+                        <span class="{% if ping.incident.victim_status == 'unconscious' %}fw-bold{% endif %}">{{ ping.incident.get_victim_status_display }}</span>
+                    </div>
+                    <ul class="list-unstyled small mt-2 mb-2">
+                        <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ ping.distance_km|floatformat:1 }} km from {{ ping.center.name }}</li>
+                        {% if ping.incident.note %}<li><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ ping.incident.note }}</li>{% endif %}
+                        <li><i class="bi bi-pin-map" aria-hidden="true"></i> {{ ping.incident.latitude|stringformat:'s' }}, {{ ping.incident.longitude|stringformat:'s' }}</li>
+                    </ul>
+                    <a class="btn btn-sm btn-outline-dark" target="_blank" rel="noopener"
+                       href="https://www.google.com/maps/dir/?api=1&amp;destination={{ ping.incident.latitude|stringformat:'s' }},{{ ping.incident.longitude|stringformat:'s' }}">
+                        Get directions<span class="visually-hidden"> to report #{{ ping.incident.pk }}</span>
+                    </a>
+                </div>
+            </li>
+        {% endfor %}
+        </ol>
+    {% else %}
+        <div class="sc-panel">
+            <div class="sc-empty">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <h2>No emergency requests right now</h2>
+                <p>When someone nearby reports an emergency, it shows up here.</p>
+            </div>
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'incidents/js/requests_refresh.js' %}"></script>
+{% endblock %}
