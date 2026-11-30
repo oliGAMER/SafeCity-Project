@@ -33,6 +33,13 @@ class CoolingCenterQuerySet(models.QuerySet):
         since = timezone.now() - timedelta(days=days)
         return self.filter(theirs, reviewed_at__gte=since, is_archived=False).order_by("-reviewed_at")
 
+    def available_for_dispatch(self):
+        """Centers that can take a new emergency (US-2.4): public, Open and below capacity.
+
+        Dispatch (US-4.2) should start from this, so Full and Closed centers are never pinged.
+        """
+        return self.public().filter(status="open", current_occupancy__lt=models.F("capacity"))
+
 
 class CoolingCenter(models.Model):
     STATUS_CHOICES = [
@@ -106,6 +113,31 @@ class CoolingCenter(models.Model):
         self.review_reason = reason
         self.reviewed_at = timezone.now()
         self.save(update_fields=["approval_status", "review_reason", "reviewed_at"])
+
+    def set_live_status(self, status=None, occupancy=None):
+        """Update the status and/or the number of people inside (US-2.4).
+
+        People inside must stay between 0 and capacity. If occupancy reaches capacity
+        and the volunteer didn't pick a status, an Open center switches to Full. A center
+        that was Full at capacity reopens when someone leaves; a Full chosen below capacity stays.
+        """
+        was_at_capacity = self.current_occupancy >= self.capacity
+        if occupancy is not None:
+            if not 0 <= occupancy <= self.capacity:
+                raise ValidationError(
+                    {"current_occupancy": f"People inside must be between 0 and {self.capacity}."}
+                )
+            self.current_occupancy = occupancy
+        if status is not None:
+            if status not in dict(self.STATUS_CHOICES):
+                raise ValidationError({"status": "Choose Open, Full or Closed."})
+            self.status = status
+        elif self.status == "open" and self.current_occupancy >= self.capacity:
+            self.status = "full"
+        elif self.status == "full" and was_at_capacity and self.current_occupancy < self.capacity:
+            # Full only because it reached capacity, so someone leaving reopens it.
+            self.status = "open"
+        self.save(update_fields=["status", "current_occupancy"])
 
     # for string representation of the obj
     def __str__(self):

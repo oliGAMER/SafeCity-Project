@@ -815,3 +815,8 @@ a.sc-user:hover .sc-avatar {
   gap: 0.5rem;
   min-width: 14rem;
 }
+
+/* US-2.4: live status controls on My centers. Tap targets at least 44 px. */
+.sc-live .btn { min-width: 2.75rem; min-height: 2.75rem; }
+.sc-occupancy { display: inline-flex; align-items: center; gap: .5rem; }
+.sc-occupancy .sc-num { white-space: nowrap; }

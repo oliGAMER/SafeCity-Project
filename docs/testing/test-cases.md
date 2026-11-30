@@ -90,6 +90,18 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.3-03 | Centers can't be deleted, even in Django admin | Auto | `AdminCannotDeleteCentersTests` | Delete refused | Pass (CI) |
 | TC-2.3-04 | Archive asks for confirmation | Manual | On Edit center, click Archive center | Browser asks to confirm; Cancel keeps it | Pass (18 Nov, live) |
 
+## US-2.4 Live status and capacity
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.4-01 | Volunteer changes status; − / + change people inside | Auto | `LiveStatusTests`: `test_volunteer_can_change_status`, `test_plus_and_minus_change_people_inside`, `test_my_centers_has_status_buttons_and_counter` | Saved, with a success message | Pass (local, 207 tests) |
+| TC-2.4-02 | People inside stays between 0 and capacity | Auto | `test_people_inside_stay_between_zero_and_capacity`, `test_a_non_number_shows_an_error`, `test_an_unknown_status_is_rejected` | Clear error; nothing saved | Pass (local) |
+| TC-2.4-03 | Reaching capacity switches Open to Full | Auto | `test_reaching_capacity_switches_open_to_full`, `test_a_status_chosen_at_capacity_is_kept` | Open becomes Full; a status the volunteer picked is kept | Pass (local) |
+| TC-2.4-04 | Full and Closed centers are excluded from dispatch | Auto | `test_only_open_centers_with_room_are_available_for_dispatch` | Only approved, open centers below capacity | Pass (local) |
+| TC-2.4-05 | Only the owner can change it | Auto | `test_another_volunteers_center_is_not_found`, `test_workers_get_403`, `test_status_change_requires_post`, `test_archived_center_cannot_be_changed` | 404 / 403 / 405 | Pass (local) |
+| TC-2.4-06 | Public map shows the change within 15 seconds | Auto + Manual | `test_nearby_data_returns_the_live_status`, `test_nearby_page_refreshes_itself_and_shows_people_inside`; then open Nearby centers, change the status on My centers in another tab and wait | Badge and count update without reloading | Pass (22 Nov, local): updated after 10.2 s, no reload |
+| TC-2.4-07 | Controls on a phone | Manual | Open My centers in device mode | Buttons at least 44 px; "12 / 40" on one line | ✏️ |
+
 ## US-2.6 Find nearby centers
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
