@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import RiskZone
+from .models import RiskZone, SeverityChange
 
 
 @admin.register(RiskZone)
@@ -12,4 +12,22 @@ class RiskZoneAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         # Zones are archived, never deleted (US-3.1), so their history stays.
         # To remove one, tick "Is archived" and save.
+        return False
+
+
+@admin.register(SeverityChange)
+class SeverityChangeAdmin(admin.ModelAdmin):
+    """Read-only history of severity changes (US-3.3)."""
+
+    list_display = ("zone", "old_severity", "new_severity", "heat_index", "changed_at")
+    list_filter = ("new_severity",)
+    search_fields = ("zone__name",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

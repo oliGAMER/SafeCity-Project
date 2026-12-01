@@ -1,5 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 MIN_RADIUS_METERS = 100
 MAX_RADIUS_METERS = 25000
@@ -44,3 +45,19 @@ class RiskZone(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class SeverityChange(models.Model):
+    """One change of a zone's severity level, kept as history (US-3.3)."""
+
+    zone = models.ForeignKey(RiskZone, on_delete=models.PROTECT, related_name="severity_changes")
+    old_severity = models.CharField(max_length=10, choices=RiskZone.SEVERITY_CHOICES)
+    new_severity = models.CharField(max_length=10, choices=RiskZone.SEVERITY_CHOICES)
+    heat_index = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    changed_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+
+    def __str__(self):
+        return f"{self.zone.name}: {self.old_severity} -> {self.new_severity}"
