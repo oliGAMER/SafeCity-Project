@@ -132,6 +132,8 @@ def edit_cooling_center(request,center_id):
             if sent_back:
                 center.send_back_for_review()
             center.save()
+            # Drop "running low" flags for amenities the center no longer offers (review on #31).
+            center.set_low_supplies(center.low_supply_keys())
             if sent_back:
                 # A rejected center was never approved, so no "again" for it.
                 messages.warning(
@@ -253,3 +255,23 @@ def nearby_centers_data(request):
          "occupancy": c.current_occupancy, "capacity": c.capacity}
         for c in nearest_centers(origin)
     ]})
+
+
+@role_required("volunteer")
+@require_POST
+def update_low_supplies(request, center_id):
+    """Volunteers flag which amenities are running low (US-2.5). Unticking everything clears the flags.
+    Only the volunteer's own approved, unarchived centers, like the live status (review on #31)."""
+    center = get_object_or_404(
+        CoolingCenter,
+        pk=center_id,
+        manager=request.user,
+        is_archived=False,
+        approval_status="approved",
+    )
+    center.set_low_supplies(request.POST.getlist("low_supplies"))
+    if center.low_supplies:
+        messages.success(request, f"{center.name}: running low on {center.low_supplies}.")
+    else:
+        messages.success(request, f"{center.name}: no supplies running low.")
+    return redirect("cooling_points:my_cooling_centers")

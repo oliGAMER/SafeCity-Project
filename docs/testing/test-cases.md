@@ -102,6 +102,21 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.4-06 | Public map shows the change within 15 seconds | Auto + Manual | `test_nearby_data_returns_the_live_status`, `test_nearby_page_refreshes_itself_and_shows_people_inside`; then open Nearby centers, change the status on My centers in another tab and wait | Badge and count update without reloading | Pass (22 Nov, local): updated after 10.2 s, no reload |
 | TC-2.4-07 | Controls on a phone | Manual | Open My centers in device mode | Buttons at least 44 px; "12 / 40" on one line | ✏️ |
 
+## US-2.5 Flag low supplies
+
+Admins choose which supplies are critical and whether centers low on one are deprioritized or excluded (Django admin → Dispatch settings). Tests in `cooling_points/tests.py` and `incidents/tests.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.5-01 | Volunteer flags and clears low supplies; only the center's own amenities; owner only | Auto | `LowSuppliesTests`: `test_volunteer_can_flag_and_clear_low_supplies`, `test_only_amenities_the_center_offers_can_be_flagged`, `test_only_the_owner_can_flag_and_only_by_post` | Saved and cleared with a message; others 404 / 403 / 405 | Pass (local, 250 tests) |
+| TC-2.5-02 | My centers shows the flags; the Nearby listing marks low items unavailable | Auto | `test_my_centers_offers_the_centers_own_amenities`, `test_my_centers_shows_what_is_flagged`, `test_nearby_listing_marks_low_supplies_unavailable` | "Running low: Water"; Water struck through on Nearby | Pass (local) |
+| TC-2.5-03 | A center low on a critical supply is pinged last; non-critical flags change nothing; clearing restores priority | Auto | `LowSupplyRoutingTests`: `test_a_center_low_on_a_critical_supply_is_pinged_last`, `test_a_non_critical_flag_does_not_change_routing`, `test_deprioritized_centers_are_still_used_if_everyone_is_low`, `test_clearing_the_flag_restores_priority` | As described | Pass (local) |
+| TC-2.5-04 | "Excluded" never pings those centers; if nobody is left, the reporter is told to call | Auto | `test_exclude_never_pings_centers_low_on_a_critical_supply`, `test_exclude_with_nobody_left_tells_the_reporter_to_call` | Only unflagged centers pinged; "No cooling center is available right now" | Pass (local) |
+| TC-2.5-05 | Admin chooses the critical supplies and the rule; there is one settings record | Auto | `test_defaults_are_water_and_first_aid_deprioritized`, `test_admin_chooses_which_supplies_are_critical`, `test_settings_page_is_a_single_record_with_checkboxes` | Defaults Water + First aid, deprioritized; changes saved; no second record | Pass (local) |
+| TC-2.5-06 | Flag Water, see it on Nearby, then clear it | Manual | My centers → Running low → tick Water → Save; open Nearby centers; untick and save | Water struck through "(running low)", then back to normal | Pass (28 Nov, local) |
+| TC-2.5-07 | An amenity removed after it was flagged no longer counts as low | Auto | `test_removing_an_amenity_clears_its_flag`, `test_adding_the_amenity_back_does_not_bring_the_flag_back`, `test_a_stale_flag_is_ignored_even_before_an_edit`, `test_a_flag_for_an_amenity_the_center_no_longer_offers_is_ignored` | Flag cleared on save; not back when re-added; routing ignores it | Pass (local) |
+| TC-2.5-08 | Only approved centers can flag low supplies | Auto | `test_only_approved_centers_can_flag` | Pending / rejected: 404 and no "Running low?" form | Pass (local) |
+
 ## US-2.6 Find nearby centers
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |

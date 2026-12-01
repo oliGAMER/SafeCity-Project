@@ -1083,3 +1083,100 @@ class LiveStatusTests(TestCase):
         self.assertContains(response, f'action="{self.url}"')
         self.assertContains(response, 'name="status" value="closed"')
         self.assertContains(response, 'name="change" value="1"')
+
+
+class LowSuppliesTests(TestCase):
+    """US-2.5: volunteers flag amenities that are running low; the listing marks them."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="low_volunteer", password="TestPass123!", role="volunteer")
+        cls.other = User.objects.create_user(username="low_other", password="TestPass123!", role="volunteer")
+        cls.worker = User.objects.create_user(username="low_worker", password="TestPass123!", role="worker")
+
+    def setUp(self):
+        self.center = CoolingCenter.objects.create(
+            name="Edhi Point", manager=self.volunteer, address="Saddar", capacity=30,
+            latitude=24.86, longitude=67.03, approval_status="approved", status="open",
+            amenities="Water, Seating, First aid",
+        )
+        self.url = reverse("cooling_points:update_low_supplies", args=[self.center.id])
+
+    def flag(self, *keys):
+        self.client.force_login(self.volunteer)
+        response = self.client.post(self.url, {"low_supplies": list(keys)}, follow=True)
+        self.center.refresh_from_db()
+        return response
+
+    def test_volunteer_can_flag_and_clear_low_supplies(self):
+        response = self.flag("water", "first_aid")
+        self.assertEqual(self.center.low_supplies, "Water, First aid")
+        self.assertContains(response, "Edhi Point: running low on Water, First aid.")
+        response = self.flag()
+        self.assertEqual(self.center.low_supplies, "")
+        self.assertContains(response, "Edhi Point: no supplies running low.")
+
+    def test_only_amenities_the_center_offers_can_be_flagged(self):
+        self.flag("water", "fans")
+        self.assertEqual(self.center.low_supply_keys(), {"water"})
+
+    def test_only_the_owner_can_flag_and_only_by_post(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 404)
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 403)
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_my_centers_offers_the_centers_own_amenities(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, f'action="{self.url}"')
+        self.assertContains(response, 'value="water"')
+        self.assertNotContains(response, 'name="low_supplies" value="fans"')
+
+    def test_my_centers_shows_what_is_flagged(self):
+        response = self.flag("water")
+        self.assertContains(response, "Running low: <strong>Water</strong>", html=False)
+
+    def test_nearby_listing_marks_low_supplies_unavailable(self):
+        self.flag("water")
+        response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
+        self.assertContains(response, '<s>Water</s> <span class="text-danger">(running low)</span>, Seating, First aid')
+
+    def edit_amenities(self, *keys):
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[self.center.id]), {
+            "name": "Edhi Point", "address": "Saddar", "capacity": 30, "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": list(keys), "latitude": "24.860000", "longitude": "67.030000",
+        })
+        self.assertEqual(response.status_code, 302)  # saved
+        self.center.refresh_from_db()
+
+    def test_removing_an_amenity_clears_its_flag(self):
+        self.flag("water", "first_aid")
+        self.edit_amenities("seating", "first_aid")
+        self.assertEqual(self.center.low_supplies, "First aid")
+        self.assertEqual(self.center.low_supply_keys(), {"first_aid"})
+
+    def test_adding_the_amenity_back_does_not_bring_the_flag_back(self):
+        self.flag("water")
+        self.edit_amenities("seating", "first_aid")
+        self.edit_amenities("water", "seating", "first_aid")
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_a_stale_flag_is_ignored_even_before_an_edit(self):
+        # e.g. saved before this fix: flagged Water, then Water was removed.
+        CoolingCenter.objects.filter(pk=self.center.pk).update(amenities="Seating", low_supplies="Water")
+        self.center.refresh_from_db()
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_only_approved_centers_can_flag(self):
+        self.client.force_login(self.volunteer)
+        for status in ("pending", "rejected"):
+            with self.subTest(status=status):
+                CoolingCenter.objects.filter(pk=self.center.pk).update(approval_status=status)
+                self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 404)
+                response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+                self.assertNotContains(response, f'action="{self.url}"')
