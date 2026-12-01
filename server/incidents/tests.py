@@ -462,6 +462,22 @@ class AnonymousReportLimitTests(FreshCacheTestCase):
         cache.clear()  # Stands in for the window ending: the counter expires from the cache.
         self.assertEqual(self.report().status_code, 302)
 
+    def test_a_report_sent_while_another_is_being_saved_is_counted(self):
+        # Two reports at the same moment: the second arrives before the first has finished.
+        self.set_limit(1)
+        second = []
+
+        def second_report_meanwhile(report):
+            if not second:  # only once
+                second.append(None)
+                second[0] = self.report(self.client_class())
+            return []
+
+        with mock.patch("incidents.views.route_incident", side_effect=second_report_meanwhile):
+            self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(second[0].status_code, 429)
+        self.assertEqual(IncidentReport.objects.count(), 1)
+
     def test_admin_settings_show_the_spam_section(self):
         admin_user = User.objects.create_superuser(username="limit_admin", password="TestPass123!")
         self.client.force_login(admin_user)

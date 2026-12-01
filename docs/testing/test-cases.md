@@ -206,6 +206,7 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-SPAM-04 | A limit of 0 turns it off; the counter resets after the window | Auto | `test_a_limit_of_zero_turns_it_off`, `test_the_counter_resets_when_the_window_ends` | Unlimited reports at 0; reporting works again after the window | Pass (local) |
 | TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
 | TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run yet |
+| TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
 
 ## Layout and navigation
 

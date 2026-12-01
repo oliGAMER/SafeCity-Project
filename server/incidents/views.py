@@ -10,7 +10,7 @@ from core.decorators import role_required
 from .dispatch import route_incident
 from .forms import IncidentReportForm
 from .models import DispatchPing, IncidentReport, zone_for_point
-from .spam import count_report, over_limit
+from .spam import give_back_slot, take_report_slot
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,8 @@ def report_emergency(request):
     """Report a heat emergency (US-4.1). No account needed, so bystanders can report too."""
     if request.method == "POST":
         anonymous = not request.user.is_authenticated
-        if anonymous and over_limit(request):
+        # Spam protection: count first, so a burst of reports can't all slip past the check.
+        if anonymous and not take_report_slot(request):
             return render(request, "incidents/report_limited.html", status=429)
         form = IncidentReportForm(request.POST)
         if form.is_valid():
@@ -35,9 +36,9 @@ def report_emergency(request):
                     route_incident(report)
             except Exception:
                 logger.exception("Routing failed for incident report %s", report.pk)
-            if anonymous:
-                count_report(request)  # Spam protection: only sent reports count.
             return redirect("incidents:report_received", public_id=report.public_id)
+        if anonymous:
+            give_back_slot(request)  # Mistakes on the form don't use up the limit.
     else:
         form = IncidentReportForm()
     return render(request, "incidents/report.html", {"form": form})
