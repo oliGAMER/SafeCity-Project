@@ -13,7 +13,7 @@ To change the cut-offs, edit HEAT_INDEX_THRESHOLDS only; everything else reads i
 """
 from decimal import Decimal
 
-from .models import RiskZone, SeverityChange
+from .models import SeverityChange
 
 # (minimum heat index in °C, severity), highest first.
 HEAT_INDEX_THRESHOLDS = [

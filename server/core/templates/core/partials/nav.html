@@ -10,6 +10,7 @@
 <ul class="nav flex-column sc-nav">
     {% nav_link "home" "Home" "house" %}
     {% nav_link "cooling_points:nearby_cooling_centers" "Nearby centers" "geo-alt" %}
+    {% nav_link "risk_zones:heat_map" "Heat risk map" "thermometer-sun" %}
 
     {% if user.role == "volunteer" %}
         {% nav_link "cooling_points:my_cooling_centers" "My centers" "buildings" "cooling_points:edit_cooling_center" %}
