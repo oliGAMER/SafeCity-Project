@@ -29,6 +29,7 @@
                         <td>
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
+                            {% if center.review_reason %}<span class="sc-cell-sub"><strong>Resubmitted.</strong> Rejected before: {{ center.review_reason }}</span>{% endif %}
                         </td>
                         <td>
                             {{ center.manager.get_full_name|default:center.manager.username }}

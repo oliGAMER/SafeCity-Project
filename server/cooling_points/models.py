@@ -61,6 +61,9 @@ class CoolingCenter(models.Model):
         ("washroom", "Washroom"),
         ("first_aid", "First aid"),
     ]
+    # Changing any of these sends an approved center back to an admin, because workers
+    # rely on them to find the right place (decided 22 Nov, see the Trello card).
+    REVIEWED_FIELDS = ("name", "address", "latitude", "longitude")
     name = models.CharField(max_length=100)
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -108,6 +111,30 @@ class CoolingCenter(models.Model):
             errors["latitude"] = "The pin must be inside Karachi. Place it inside the outlined area on the map."
         if errors:
             raise ValidationError(errors)
+
+    def needs_review_after(self, changed_fields):
+        """True if an edit to `changed_fields` must go back to an admin.
+
+        An approved center needs re-approval when its name, address or pin changes.
+        A rejected center always goes back when edited: that is how it is resubmitted.
+        """
+        if self.approval_status == "rejected":
+            return True
+        return self.approval_status == "approved" and any(
+            field in self.REVIEWED_FIELDS for field in changed_fields
+        )
+
+    def send_back_for_review(self):
+        """Put the center back in the admin's pending queue.
+
+        A resubmitted rejected center keeps the rejection reason and date, so the admin
+        and the volunteer can see why it was rejected before. An approved center's old
+        approval is cleared. Call save() afterwards (the edit view saves the form and this together).
+        """
+        if self.approval_status != "rejected":
+            self.review_reason = ""
+            self.reviewed_at = None
+        self.approval_status = "pending"
 
     def record_decision(self, approval_status, reason):
         """Approve or reject this center, keeping the admin's reason and the time."""

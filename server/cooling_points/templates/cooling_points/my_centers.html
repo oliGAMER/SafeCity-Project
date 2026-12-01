@@ -91,7 +91,7 @@
                         </td>
                         <td>
                             <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
-                            {% if center.review_reason %}<span class="sc-cell-sub">{{ center.review_reason }}</span>{% endif %}
+                            {% if center.review_reason %}<span class="sc-cell-sub">{% if center.approval_status == "pending" %}Rejected before: {% endif %}{{ center.review_reason }}</span>{% endif %}
                         </td>
                         <td>
                             <div class="sc-actions justify-content-end">
