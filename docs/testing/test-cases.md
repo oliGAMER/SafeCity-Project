@@ -187,6 +187,17 @@ Tests in `incidents/tests.py`.
 | TC-UI-02 | Sidebar for signed-in users only; current page marked | Auto | `test_guest_gets_no_sidebar_or_logout`, `test_signed_in_user_gets_sidebar_with_logout`, `test_current_page_is_marked_in_sidebar`, `test_top_bar_shows_name_and_role` | As described | Pass (CI) |
 | TC-UI-03 | Map tiles aren't blocked | Auto | `test_map_tiles_are_sent_the_site_address` | Referrer-Policy header set | Pass (CI) |
 
+## Light / dark mode
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-THEME-01 | Light by default; a toggle in the top bar (guests and signed-in users) and on the log-in and register pages | Auto | `ThemeToggleTests`: `test_light_is_the_default`, `test_toggle_is_in_the_top_bar_for_guests_and_signed_in_users`, `test_toggle_is_on_the_log_in_and_register_pages`, `test_toggle_is_an_accessible_toggle_button` | No dark theme until chosen; one "Dark mode" toggle button per page | Pass (local, 269 tests) |
+| TC-THEME-02 | The saved choice applies before the page draws; dark colors defined; emergency red unchanged; only map tiles darkened | Auto | `test_saved_choice_is_applied_before_the_stylesheets`, `ThemeStylesheetTests` (3 tests) | Head script before the CSS; dark block present; `--sc-emergency` not overridden; no filter on pins or zones | Pass (local) |
+| TC-THEME-03 | Switch to dark, open other pages and the log-in page, switch back | Manual | Press the moon; go to Report an emergency, Nearby centers and Log in; press the sun | Dark everywhere until switched back; light looks as before | Pass (1 Dec, local preview) |
+| TC-THEME-04 | The choice is remembered after reloading and logging out, with no flash of light | Manual | Choose dark, reload, log out, log in again | Stays dark; pages never flash white while loading | ✏️ |
+| TC-THEME-05 | Text contrast is at least 4.5:1 in both themes | Manual | Lighthouse accessibility audit on Home, Report an emergency, Nearby centers and My centers, once in each theme | No contrast failures | ✏️ |
+| TC-THEME-06 | On a phone: the toggle is easy to tap and the dark maps are readable | Manual | On the live site in a phone browser | 44 px button; dark map with readable streets; pins and zones keep their colors | ✏️ |
+
 ## Deployment smoke tests (live site)
 
 https://safecity-yvcu.onrender.com/

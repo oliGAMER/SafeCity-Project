@@ -1,4 +1,7 @@
+import re
 from decimal import Decimal
+
+from django.contrib.staticfiles import finders
 
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
@@ -143,6 +146,74 @@ class BaseLayoutTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, "layout_volunteer")
         self.assertContains(response, "(Volunteer)")
+
+
+class ThemeToggleTests(TestCase):
+    """Light/dark mode: light by default, a toggle on every page, the saved choice applied early."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.worker = User.objects.create_user(
+            username="theme_worker", password="test-only-password", role="worker"
+        )
+
+    def test_light_is_the_default(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, '<html lang="en">', html=False)
+        self.assertNotContains(response, 'data-bs-theme="dark"', html=False)
+        self.assertContains(response, 'aria-pressed="false"', html=False)
+
+    def test_toggle_is_in_the_top_bar_for_guests_and_signed_in_users(self):
+        self.assertContains(self.client.get(reverse("home")), "data-theme-toggle", count=1)
+        self.client.force_login(self.worker)
+        self.assertContains(self.client.get(reverse("home")), "data-theme-toggle", count=1)
+
+    def test_toggle_is_on_the_log_in_and_register_pages(self):
+        for name in ("accounts:login", "accounts:register"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, 'class="sc-auth-tools"', html=False)
+                self.assertContains(response, "data-theme-toggle", count=1)
+
+    def test_toggle_is_an_accessible_toggle_button(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(
+            response,
+            'class="btn sc-icon-btn sc-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Dark mode"',
+            html=False,
+        )
+
+    def test_saved_choice_is_applied_before_the_stylesheets(self):
+        # No flash: the <head> script runs before any CSS loads.
+        page = self.client.get(reverse("home")).content.decode()
+        self.assertLess(page.index('localStorage.getItem("sc-theme")'), page.index("bootstrap.min.css"))
+        self.assertIn("core/js/theme.js", page)
+
+
+class ThemeStylesheetTests(SimpleTestCase):
+    """The dark colors in safecity.css, read straight from the file."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with open(finders.find("core/css/safecity.css"), encoding="utf-8") as f:
+            cls.css = f.read()
+        cls.dark = re.search(r':root\[data-bs-theme="dark"\] \{(.*?)\n\}', cls.css, re.S).group(1)
+
+    def test_dark_theme_redefines_the_main_colors(self):
+        for name in ("--sc-ink", "--sc-bg", "--sc-surface", "--sc-heat", "--sc-danger", "--sc-ok", "--sc-warn"):
+            with self.subTest(color=name):
+                self.assertIn(f"{name}:", self.dark)
+
+    def test_emergency_red_is_the_same_in_both_themes(self):
+        self.assertIn("--sc-emergency: #b91c1c;", self.css)
+        self.assertNotIn("--sc-emergency", self.dark)
+        self.assertIn("--bs-btn-bg: var(--sc-emergency);", self.css)
+
+    def test_dark_maps_filter_only_the_tiles(self):
+        self.assertIn(':root[data-bs-theme="dark"] .leaflet-tile-pane {', self.css)
+        self.assertNotIn(".leaflet-overlay-pane", self.css)
+        self.assertNotIn(".leaflet-marker-pane", self.css)
 
 
 class FormStylingTests(TestCase):
