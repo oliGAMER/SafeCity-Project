@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block content %}
 {% if user.is_authenticated %}
@@ -98,6 +99,13 @@
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:response_rates' %}">
+                <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+                <div><strong>Check-in rates</strong><span>See how many workers answer the heat check-in prompt.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
         {% if user.is_staff %}
         <li>
             <a class="sc-action" href="{% url 'admin:index' %}">
@@ -109,6 +117,8 @@
         {% endif %}
     </ul>
     {% else %}
+    <div id="heat-alert" class="sc-page-narrow mb-3" hidden
+         data-check-url="{% url 'risk_zones:worker_alert' %}" data-csrf="{{ csrf_token }}"></div>
     <ul class="sc-action-list sc-page-narrow">
         <li>
             <a class="sc-action" href="{% url 'cooling_points:nearby_cooling_centers' %}">
@@ -148,4 +158,10 @@
     </div>
 
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+    {% if user.is_authenticated and user.role == "worker" %}
+    <script src="{% static 'risk_zones/js/heat_alert.js' %}"></script>
+    {% endif %}
 {% endblock %}

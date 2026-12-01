@@ -1,15 +1,18 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from math import isfinite
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from core.decorators import role_required
 
+from .alerts import check_in_for, find_alert_zone, nearest_open_center, response_rates as get_response_rates
 from .forms import RiskZoneForm
 from .geo import find_overlaps
-from .models import RiskZone
+from .models import CheckIn, RiskZone
 from .weather import refresh_all_zones
 
 
@@ -132,3 +135,92 @@ def heat_map_data(request):
             }
         )
     return JsonResponse({"zones": zones})
+
+
+def _read_point(data):
+    """(latitude, longitude) from posted data.
+
+    Returns (None, None) when no location was sent, and False when one was sent but is
+    missing a half or is not a real place on Earth.
+    """
+    if "latitude" not in data and "longitude" not in data:
+        return None, None
+    try:
+        latitude, longitude = float(data["latitude"]), float(data["longitude"])
+    except (KeyError, ValueError):
+        return False
+    if not (isfinite(latitude) and isfinite(longitude)):
+        return False
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return False
+    return latitude, longitude
+
+
+@role_required("worker")
+@require_POST
+def worker_alert(request):
+    """The home page asks here whether to show a heat warning (US-3.4).
+
+    The worker covered by a zone is found from their location when the browser shared it,
+    and from the work area on their profile either way. POST rather than GET so the
+    location stays out of URLs and server logs, and because the first answer for a new
+    warning creates the worker's check-in prompt.
+    """
+    point = _read_point(request.POST)
+    if point is False:
+        return JsonResponse({"error": "Send a valid latitude and longitude."}, status=400)
+    latitude, longitude = point
+
+    zone, basis = find_alert_zone(latitude, longitude, request.user.work_area)
+    if zone is None:
+        return JsonResponse({"alert": None})
+
+    origin_lat, origin_lng = (latitude, longitude) if latitude is not None else zone.center
+    center, km = nearest_open_center(origin_lat, origin_lng)
+    check_in = check_in_for(request.user, zone)
+    return JsonResponse(
+        {
+            "alert": {
+                "basis": basis,
+                "zone": {
+                    "id": zone.pk,
+                    "name": zone.name,
+                    "severity": zone.current_severity,
+                    "severity_label": zone.get_current_severity_display(),
+                    "heat_index": float(zone.latest_heat_index) if zone.latest_heat_index is not None else None,
+                },
+                "center": None
+                if center is None
+                else {
+                    "name": center.name,
+                    "address": center.address,
+                    "distance_km": round(km, 1),
+                    "latitude": float(center.latitude),
+                    "longitude": float(center.longitude),
+                },
+                "check_in": {
+                    "answered": check_in.answered,
+                    "response": check_in.response,
+                    "respond_url": reverse("risk_zones:check_in_respond", args=[check_in.pk]),
+                },
+            }
+        }
+    )
+
+
+@role_required("worker")
+@require_POST
+def respond_to_check_in(request, check_in_id):
+    """Log "I'm OK" or "I need help" for one of the worker's own check-ins (US-3.4)."""
+    check_in = get_object_or_404(CheckIn, pk=check_in_id, user=request.user)
+    answer = request.POST.get("response")
+    if answer not in dict(CheckIn.RESPONSE_CHOICES):
+        return JsonResponse({"error": "Choose ok or help."}, status=400)
+    check_in.record_response(answer)
+    return JsonResponse({"answered": True, "response": check_in.response})
+
+
+@role_required("admin")
+def response_rates(request):
+    rows, total = get_response_rates()
+    return render(request, "risk_zones/response_rates.html", {"rows": rows, "total": total})

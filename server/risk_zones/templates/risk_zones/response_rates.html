@@ -1,0 +1,60 @@
+{% extends "core/base.html" %}
+
+{% block title %}Check-in response rates{% endblock %}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Check-in response rates</h1>
+            <p>How many workers answered the heat check-in prompt, per risk zone.</p>
+        </div>
+    </div>
+
+    <div class="sc-panel">
+    {% if rows %}
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Zone</th>
+                        <th scope="col" class="text-end">Prompts shown</th>
+                        <th scope="col" class="text-end">Answered</th>
+                        <th scope="col" class="text-end">I&rsquo;m OK</th>
+                        <th scope="col" class="text-end">I need help</th>
+                        <th scope="col" class="text-end">Response rate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <th scope="row">{{ row.zone__name }}</th>
+                        <td class="sc-num">{{ row.prompted }}</td>
+                        <td class="sc-num">{{ row.responded }}</td>
+                        <td class="sc-num">{{ row.ok }}</td>
+                        <td class="sc-num">{{ row.need_help }}</td>
+                        <td class="sc-num">{{ row.rate }}%</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">All zones</th>
+                        <td class="sc-num">{{ total.prompted }}</td>
+                        <td class="sc-num">{{ total.responded }}</td>
+                        <td class="sc-num">{{ total.ok }}</td>
+                        <td class="sc-num">{{ total.need_help }}</td>
+                        <td class="sc-num">{{ total.rate }}%</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <p class="form-text px-3 pb-3 mb-0">Response rate is answered prompts divided by prompts shown.</p>
+    {% else %}
+        <div class="sc-empty">
+            <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+            <h2>No check-ins yet</h2>
+            <p>Prompts appear when a worker is inside a Warning or Emergency zone.</p>
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}

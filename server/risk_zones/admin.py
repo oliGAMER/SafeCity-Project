@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import RiskZone, SeverityChange
+from .models import CheckIn, RiskZone, SeverityChange
 
 
 @admin.register(RiskZone)
@@ -22,6 +22,24 @@ class SeverityChangeAdmin(admin.ModelAdmin):
     list_display = ("zone", "old_severity", "new_severity", "heat_index", "changed_at")
     list_filter = ("new_severity",)
     search_fields = ("zone__name",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CheckIn)
+class CheckInAdmin(admin.ModelAdmin):
+    """Read-only log of heat check-ins and the answers to them (US-3.4)."""
+
+    list_display = ("zone", "user", "severity", "response", "prompted_at", "responded_at")
+    list_filter = ("severity", "response")
+    search_fields = ("zone__name", "user__username")
 
     def has_add_permission(self, request):
         return False

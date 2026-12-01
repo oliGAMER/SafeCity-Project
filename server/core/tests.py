@@ -105,6 +105,36 @@ class HomeMapLinkTests(TestCase):
                 self.assertContains(response, f'href="{reverse("risk_zones:heat_map")}"')
 
 
+class HeatAlertHomeTests(TestCase):
+    """US-3.4: workers get the heat warning banner area on the home page; other roles do not."""
+
+    def test_only_workers_get_the_banner_area_and_script(self):
+        for role, expected in (("worker", True), ("volunteer", False), ("admin", False)):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=f"alert_home_{role}", password="test-only-password", role=role
+                )
+                self.client.force_login(user)
+                response = self.client.get(reverse("home"))
+                if expected:
+                    self.assertContains(response, 'id="heat-alert"')
+                    self.assertContains(response, reverse("risk_zones:worker_alert"))
+                    self.assertContains(response, "risk_zones/js/heat_alert.js")
+                else:
+                    self.assertNotContains(response, 'id="heat-alert"')
+                    self.assertNotContains(response, "risk_zones/js/heat_alert.js")
+
+    def test_guest_gets_no_banner_area(self):
+        self.assertNotContains(self.client.get(reverse("home")), 'id="heat-alert"')
+
+    def test_admin_home_links_to_check_in_rates(self):
+        admin_user = User.objects.create_user(
+            username="rates_home_admin", password="test-only-password", role="admin"
+        )
+        self.client.force_login(admin_user)
+        self.assertContains(self.client.get(reverse("home")), f'href="{reverse("risk_zones:response_rates")}"')
+
+
 class BaseLayoutTests(TestCase):
     """The shared layout: theme assets, role-based sidebar, active link, logout and messages."""
 
