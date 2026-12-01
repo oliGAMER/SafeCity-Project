@@ -33,6 +33,7 @@
                         <td>
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
+                            {% if center.approval_status == "approved" %}
                             <details class="mt-2">
                                 <summary class="small">
                                     Running low{% if center.low_supplies %}: <strong>{{ center.low_supplies }}</strong>{% else %}?{% endif %}
@@ -51,6 +52,7 @@
                                     <button type="submit" class="btn btn-sm btn-outline-dark">Save</button>
                                 </form>
                             </details>
+                            {% endif %}
                         </td>
                         <td>
                             {# Live controls only for approved centers (review on #27). #}
@@ -89,7 +91,7 @@
                         </td>
                         <td>
                             <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
-                            {% if center.review_reason %}<span class="sc-cell-sub">{{ center.review_reason }}</span>{% endif %}
+                            {% if center.review_reason %}<span class="sc-cell-sub">{% if center.approval_status == "pending" %}Rejected before: {% endif %}{{ center.review_reason }}</span>{% endif %}
                         </td>
                         <td>
                             <div class="sc-actions justify-content-end">

@@ -126,8 +126,23 @@ def edit_cooling_center(request,center_id):
     if request.method == "POST":
         form = CoolingCenterRegistrationForm(request.POST, instance=center)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Changes saved.")
+            center = form.save(commit=False)
+            sent_back = center.needs_review_after(form.changed_data)
+            was_approved = center.approval_status == "approved"
+            if sent_back:
+                center.send_back_for_review()
+            center.save()
+            # Drop "running low" flags for amenities the center no longer offers (review on #31).
+            center.set_low_supplies(center.low_supply_keys())
+            if sent_back:
+                # A rejected center was never approved, so no "again" for it.
+                messages.warning(
+                    request,
+                    f"Changes saved. {center.name} is back with an admin for approval, "
+                    f"so workers won't see it until it's approved{' again' if was_approved else ''}.",
+                )
+            else:
+                messages.success(request, "Changes saved.")
             return redirect("cooling_points:my_cooling_centers")
     else:
         form = CoolingCenterRegistrationForm(instance=center)
@@ -245,12 +260,14 @@ def nearby_centers_data(request):
 @role_required("volunteer")
 @require_POST
 def update_low_supplies(request, center_id):
-    """Volunteers flag which amenities are running low (US-2.5). Unticking everything clears the flags."""
+    """Volunteers flag which amenities are running low (US-2.5). Unticking everything clears the flags.
+    Only the volunteer's own approved, unarchived centers, like the live status (review on #31)."""
     center = get_object_or_404(
         CoolingCenter,
         pk=center_id,
         manager=request.user,
         is_archived=False,
+        approval_status="approved",
     )
     center.set_low_supplies(request.POST.getlist("low_supplies"))
     if center.low_supplies:

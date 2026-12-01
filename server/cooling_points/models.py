@@ -61,6 +61,9 @@ class CoolingCenter(models.Model):
         ("washroom", "Washroom"),
         ("first_aid", "First aid"),
     ]
+    # Changing any of these sends an approved center back to an admin, because workers
+    # rely on them to find the right place (decided 22 Nov, see the Trello card).
+    REVIEWED_FIELDS = ("name", "address", "latitude", "longitude")
     name = models.CharField(max_length=100)
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -109,6 +112,30 @@ class CoolingCenter(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def needs_review_after(self, changed_fields):
+        """True if an edit to `changed_fields` must go back to an admin.
+
+        An approved center needs re-approval when its name, address or pin changes.
+        A rejected center always goes back when edited: that is how it is resubmitted.
+        """
+        if self.approval_status == "rejected":
+            return True
+        return self.approval_status == "approved" and any(
+            field in self.REVIEWED_FIELDS for field in changed_fields
+        )
+
+    def send_back_for_review(self):
+        """Put the center back in the admin's pending queue.
+
+        A resubmitted rejected center keeps the rejection reason and date, so the admin
+        and the volunteer can see why it was rejected before. An approved center's old
+        approval is cleared. Call save() afterwards (the edit view saves the form and this together).
+        """
+        if self.approval_status != "rejected":
+            self.review_reason = ""
+            self.reviewed_at = None
+        self.approval_status = "pending"
+
     def record_decision(self, approval_status, reason):
         """Approve or reject this center, keeping the admin's reason and the time."""
         self.approval_status = approval_status
@@ -145,11 +172,16 @@ class CoolingCenter(models.Model):
     def __str__(self):
         return self.name
 
+    @classmethod
+    def amenity_keys_in(cls, text):
+        """Amenity keys named in comma-separated text: "Water, First aid" -> {"water", "first_aid"}."""
+        by_label = {label.lower(): key for key, label in cls.AMENITY_CHOICES}
+        return {by_label[part.strip().lower()] for part in text.split(",") if part.strip().lower() in by_label}
+
     def low_supply_keys(self):
-        """The amenities flagged as running low, as keys: e.g. {"water", "first_aid"}."""
-        by_label = {label.lower(): key for key, label in self.AMENITY_CHOICES}
-        return {by_label[part.strip().lower()] for part in self.low_supplies.split(",")
-                if part.strip().lower() in by_label}
+        """The amenities flagged as running low that the center still offers, as keys.
+        A flag for an amenity removed later is ignored, so routing never acts on it (review on #31)."""
+        return self.amenity_keys_in(self.low_supplies) & self.amenity_keys_in(self.amenities)
 
     def amenity_status(self):
         """Each amenity this center offers, with whether it's running low (US-2.5):
@@ -166,11 +198,10 @@ class CoolingCenter(models.Model):
     def set_low_supplies(self, keys):
         """Flag these amenities as running low (an empty list clears every flag).
         Only amenities this center actually offers can be flagged."""
-        offered = {label.lower() for label in self.amenities.split(", ") if label}
+        offered = self.amenity_keys_in(self.amenities)
         labels = dict(self.AMENITY_CHOICES)
         self.low_supplies = ", ".join(
-            labels[key] for key, _ in self.AMENITY_CHOICES
-            if key in keys and labels[key].lower() in offered
+            labels[key] for key, _ in self.AMENITY_CHOICES if key in keys and key in offered
         )
         self.save(update_fields=["low_supplies"])
 

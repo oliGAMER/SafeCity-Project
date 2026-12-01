@@ -114,6 +114,8 @@ Admins choose which supplies are critical and whether centers low on one are dep
 | TC-2.5-04 | "Excluded" never pings those centers; if nobody is left, the reporter is told to call | Auto | `test_exclude_never_pings_centers_low_on_a_critical_supply`, `test_exclude_with_nobody_left_tells_the_reporter_to_call` | Only unflagged centers pinged; "No cooling center is available right now" | Pass (local) |
 | TC-2.5-05 | Admin chooses the critical supplies and the rule; there is one settings record | Auto | `test_defaults_are_water_and_first_aid_deprioritized`, `test_admin_chooses_which_supplies_are_critical`, `test_settings_page_is_a_single_record_with_checkboxes` | Defaults Water + First aid, deprioritized; changes saved; no second record | Pass (local) |
 | TC-2.5-06 | Flag Water, see it on Nearby, then clear it | Manual | My centers → Running low → tick Water → Save; open Nearby centers; untick and save | Water struck through "(running low)", then back to normal | Pass (28 Nov, local) |
+| TC-2.5-07 | An amenity removed after it was flagged no longer counts as low | Auto | `test_removing_an_amenity_clears_its_flag`, `test_adding_the_amenity_back_does_not_bring_the_flag_back`, `test_a_stale_flag_is_ignored_even_before_an_edit`, `test_a_flag_for_an_amenity_the_center_no_longer_offers_is_ignored` | Flag cleared on save; not back when re-added; routing ignores it | Pass (local) |
+| TC-2.5-08 | Only approved centers can flag low supplies | Auto | `test_only_approved_centers_can_flag` | Pending / rejected: 404 and no "Running low?" form | Pass (local) |
 
 ## US-2.6 Find nearby centers
 
@@ -126,6 +128,18 @@ Admins choose which supplies are critical and whether centers low on one are dep
 | TC-2.6-05 | Tap the map to move the pin | Manual | With 5 approved centers, tap the map near one center | Page reloads with that center first | Pass (17 Nov, local, desktop) |
 | TC-2.6-06 | Map and list on a phone | Manual | Open the page in device mode | Map above the list; text and buttons readable | Pass (17 Nov, local) |
 | TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | ✏️ |
+
+## US-2.3 Re-approval after edits
+
+Changing the name, address or map pin of an approved center sends it back to an admin (decided 22 Nov, Trello card "Re-approve centers after address or pin changes").
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.3-05 | Hours, capacity or amenities changes keep the approval; retyping the same pin too; an invalid edit changes nothing | Auto | `ReapprovalAfterEditTests`: `test_changing_hours_keeps_the_approval`, `test_changing_capacity_or_amenities_keeps_the_approval`, `test_retyping_the_same_pin_keeps_the_approval`, `test_an_invalid_edit_changes_nothing`, `test_reviewed_fields_are_name_address_and_pin`, `test_unchanged_amenities_are_not_counted_as_changed` | Still approved; "Changes saved." | Pass (local, 205 tests) |
+| TC-2.3-06 | Moving the pin, or changing the name or address, sends it back | Auto | `test_moving_the_pin_sends_it_back_for_approval`, `test_changing_the_name_or_address_sends_it_back` | Pending again, old decision cleared, hidden from the map, notice shown | Pass (local) |
+| TC-2.3-07 | Editing a rejected center resubmits it with the old reason shown; pending stays pending | Auto | `test_editing_a_rejected_center_resubmits_it`, `test_admin_queue_shows_the_old_rejection_reason`, `test_editing_a_pending_center_keeps_it_pending` | Rejected becomes pending, "Rejected before: …" on My centers and the admin queue; pending unchanged | Pass (local) |
+| TC-2.3-08 | The sent-back center is in the admin's queue | Auto | `test_sent_back_center_is_in_the_admin_queue` | Listed under Pending centers | Pass (local) |
+| TC-2.3-09 | The edit page warns before saving | Auto | `test_edit_page_warns_before_saving` | Warning on approved and rejected centers only | Pass (local) |
 
 ## US-3.1 Manage risk zones
 

@@ -1,7 +1,9 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 
+from .forms import CoolingCenterRegistrationForm
 from .models import CoolingCenter
 
 
@@ -408,6 +410,129 @@ class CoolingCenterManagementTests(TestCase):
         self.center.refresh_from_db()
 
         self.assertFalse(self.center.is_archived)
+
+
+class ReapprovalAfterEditTests(TestCase):
+    """Editing the name, address or pin of an approved center sends it back to an admin."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="reapprove_volunteer", password="TestPass123!", role="volunteer")
+        cls.admin_user = User.objects.create_user(username="reapprove_admin", password="TestPass123!", role="admin")
+
+    def make_center(self, approval_status="approved"):
+        # Only a decided center has a reason and date; a new pending one has neither.
+        decision = {"approved": {"review_reason": "Looks good.", "reviewed_at": timezone.now()},
+                    "rejected": {"review_reason": "Pin is in the sea.", "reviewed_at": timezone.now()}}
+        return CoolingCenter.objects.create(
+            name="Gulshan", manager=self.volunteer, address="Block 13-D, Karachi", capacity=40,
+            operating_hours="9:00 am - 7:00 pm", amenities="Water",
+            latitude="24.920700", longitude="67.092100",
+            approval_status=approval_status, **decision.get(approval_status, {}),
+        )
+
+    def edit(self, center, **changes):
+        data = {"name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40,
+                "operating_hours": "9:00 am - 7:00 pm", "amenities": ["water"],
+                "latitude": "24.920700", "longitude": "67.092100"}
+        data.update(changes)
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[center.id]), data, follow=True)
+        center.refresh_from_db()
+        return response
+
+    def test_changing_hours_keeps_the_approval(self):
+        center = self.make_center()
+        response = self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.assertEqual(center.approval_status, "approved")
+        self.assertContains(response, "Changes saved.")
+
+    def test_changing_capacity_or_amenities_keeps_the_approval(self):
+        for changes in ({"capacity": 60}, {"amenities": ["water", "fans"]}):
+            with self.subTest(changes=changes):
+                center = self.make_center()
+                response = self.edit(center, **changes)
+                self.assertEqual(center.approval_status, "approved")
+                self.assertContains(response, "Changes saved.")
+
+    def test_an_invalid_edit_changes_nothing(self):
+        center = self.make_center()
+        response = self.edit(center, latitude="30.000000")  # far outside Karachi
+        self.assertContains(response, "The pin must be inside Karachi.")
+        self.assertEqual((center.approval_status, str(center.latitude)), ("approved", "24.920700"))
+
+    def test_reviewed_fields_are_name_address_and_pin(self):
+        # Adding a field here sends every edit of it back to an admin; change this test on purpose.
+        self.assertEqual(CoolingCenter.REVIEWED_FIELDS, ("name", "address", "latitude", "longitude"))
+
+    def test_unchanged_amenities_are_not_counted_as_changed(self):
+        center = self.make_center()
+        data = {"name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40,
+                "operating_hours": "9:00 am - 7:00 pm", "amenities": ["water"],
+                "latitude": "24.920700", "longitude": "67.092100"}
+        self.assertNotIn("amenities", CoolingCenterRegistrationForm(data, instance=center).changed_data)
+
+    def test_retyping_the_same_pin_keeps_the_approval(self):
+        center = self.make_center()
+        self.edit(center, latitude="24.9207", longitude="67.0921")
+        self.assertEqual(center.approval_status, "approved")
+
+    def test_moving_the_pin_sends_it_back_for_approval(self):
+        center = self.make_center()
+        response = self.edit(center, latitude="24.930000")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertEqual(center.review_reason, "")
+        self.assertIsNone(center.reviewed_at)
+        self.assertContains(response, "is back with an admin for approval")
+        self.assertNotIn(center, CoolingCenter.objects.public())
+
+    def test_changing_the_name_or_address_sends_it_back(self):
+        for field, value in (("name", "Gulshan Centre"), ("address", "New Road, Karachi")):
+            with self.subTest(field=field):
+                center = self.make_center()
+                self.edit(center, **{field: value})
+                self.assertEqual(center.approval_status, "pending")
+
+    def test_editing_a_rejected_center_resubmits_it(self):
+        center = self.make_center("rejected")
+        response = self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertNotContains(response, "approved again")
+        self.assertContains(response, "Rejected before: Pin is in the sea.")
+
+    def test_admin_queue_shows_the_old_rejection_reason(self):
+        center = self.make_center("rejected")
+        self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "<strong>Resubmitted.</strong> Rejected before: Pin is in the sea.", html=False)
+
+    def test_editing_a_pending_center_keeps_it_pending(self):
+        center = self.make_center("pending")
+        response = self.edit(center, latitude="24.930000")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertContains(response, "Changes saved.")
+
+    def test_sent_back_center_is_in_the_admin_queue(self):
+        center = self.make_center()
+        self.edit(center, latitude="24.930000")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "Gulshan")
+
+    def test_edit_page_warns_before_saving(self):
+        self.client.force_login(self.volunteer)
+        for status, text in (("approved", "sends this center back to an admin for approval"),
+                             ("rejected", "sends this center back to an admin for another review")):
+            with self.subTest(status=status):
+                center = self.make_center(status)
+                response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[center.id]))
+                self.assertContains(response, text)
+        pending = self.make_center("pending")
+        response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[pending.id]))
+        self.assertNotContains(response, "sends this center back")
+
 
 class CoolingCenterPageLayoutTests(TestCase):
 
@@ -1019,3 +1144,39 @@ class LowSuppliesTests(TestCase):
         self.flag("water")
         response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
         self.assertContains(response, '<s>Water</s> <span class="text-danger">(running low)</span>, Seating, First aid')
+
+    def edit_amenities(self, *keys):
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[self.center.id]), {
+            "name": "Edhi Point", "address": "Saddar", "capacity": 30, "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": list(keys), "latitude": "24.860000", "longitude": "67.030000",
+        })
+        self.assertEqual(response.status_code, 302)  # saved
+        self.center.refresh_from_db()
+
+    def test_removing_an_amenity_clears_its_flag(self):
+        self.flag("water", "first_aid")
+        self.edit_amenities("seating", "first_aid")
+        self.assertEqual(self.center.low_supplies, "First aid")
+        self.assertEqual(self.center.low_supply_keys(), {"first_aid"})
+
+    def test_adding_the_amenity_back_does_not_bring_the_flag_back(self):
+        self.flag("water")
+        self.edit_amenities("seating", "first_aid")
+        self.edit_amenities("water", "seating", "first_aid")
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_a_stale_flag_is_ignored_even_before_an_edit(self):
+        # e.g. saved before this fix: flagged Water, then Water was removed.
+        CoolingCenter.objects.filter(pk=self.center.pk).update(amenities="Seating", low_supplies="Water")
+        self.center.refresh_from_db()
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_only_approved_centers_can_flag(self):
+        self.client.force_login(self.volunteer)
+        for status in ("pending", "rejected"):
+            with self.subTest(status=status):
+                CoolingCenter.objects.filter(pk=self.center.pk).update(approval_status=status)
+                self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 404)
+                response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+                self.assertNotContains(response, f'action="{self.url}"')

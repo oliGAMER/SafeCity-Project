@@ -48,7 +48,8 @@ class CoolingCenterRegistrationForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["operating_hours"].required = True
         # Editing: tick the boxes for what's saved, e.g. "Water, Shade" -> water, shade.
-        if self.instance.pk and not self.is_bound:
+        # Also set on a POST, so changed_data only lists amenities when they really changed.
+        if self.instance.pk:
             self.initial["amenities"] = self.amenity_keys(self.instance.amenities)
 
     @staticmethod

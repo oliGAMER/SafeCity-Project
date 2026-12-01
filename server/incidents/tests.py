@@ -353,6 +353,13 @@ class LowSupplyRoutingTests(FreshCacheTestCase):
         self.centers["1 near"].set_low_supplies(["fans"])
         self.assertEqual(self.route(), ["1 near", "2", "3"])
 
+    def test_a_flag_for_an_amenity_the_center_no_longer_offers_is_ignored(self):
+        center = self.centers["1 near"]
+        center.set_low_supplies(["water"])
+        center.amenities = "Fans, First aid"   # Water removed later
+        center.save(update_fields=["amenities"])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
     def test_deprioritized_centers_are_still_used_if_everyone_is_low(self):
         for center in self.centers.values():
             center.set_low_supplies(["water"])
