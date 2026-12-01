@@ -40,10 +40,20 @@
             {% endif %}
 
             <div class="sc-form-actions">
-                <button type="submit" class="btn btn-primary">{% if zone %}Save changes{% else %}Create zone{% endif %}</button>
+                {% if zone %}
+                <button type="submit" class="btn btn-primary"
+                        data-confirm="Save changes to {{ zone.name }}?"
+                        data-confirm-body="The new name, center and radius are used from now on."
+                        data-confirm-ok="Save changes">Save changes</button>
+                {% else %}
+                <button type="submit" class="btn btn-primary">Create zone</button>
+                {% endif %}
                 <a class="btn btn-outline-dark" href="{% url 'risk_zones:zone_list' %}">Cancel</a>
                 {% if zone %}
-                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push">
+                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push"
+                        data-confirm="Archive {{ zone.name }}?"
+                        data-confirm-body="It will be hidden from the zone list and the map, and it won't get weather updates. The record is kept."
+                        data-confirm-ok="Archive zone" data-confirm-danger>
                     <i class="bi bi-archive" aria-hidden="true"></i>Archive zone
                 </button>
                 {% endif %}
@@ -52,8 +62,7 @@
     </div>
 
     {% if zone %}
-    <form id="archive-form" method="post" action="{% url 'risk_zones:archive_zone' zone.id %}"
-          onsubmit="return confirm('Archive {{ zone.name|escapejs }}? It will be hidden from the map.');">
+    <form id="archive-form" method="post" action="{% url 'risk_zones:archive_zone' zone.id %}">
         {% csrf_token %}
     </form>
     {% endif %}
@@ -61,6 +70,7 @@
 
 {% block extra_js %}
     {% include "core/partials/leaflet_js.html" %}
+    {% if zone %}{% include "core/partials/confirm_dialog.html" %}{% endif %}
     <script>
         const latInput = document.getElementById("{{ form.center_latitude.id_for_label }}");
         const lngInput = document.getElementById("{{ form.center_longitude.id_for_label }}");

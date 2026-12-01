@@ -34,9 +34,23 @@
             {% csrf_token %}
             {% include "cooling_points/partials/center_fields.html" %}
             <div class="sc-form-actions">
-                <button type="submit" class="btn btn-primary">Save changes</button>
+                <button type="submit" class="btn btn-primary"
+                        data-confirm="Save changes to {{ center.name }}?"
+                        data-confirm-ok="Save changes"
+                        {% if center.approval_status == "approved" %}
+                        data-confirm-body="Workers will see the new details."
+                        data-confirm-saved='{"#id_name": "{{ form.initial.name|escapejs }}", "#id_address": "{{ form.initial.address|escapejs }}", "#id_latitude": "{{ form.initial.latitude|escapejs }}", "#id_longitude": "{{ form.initial.longitude|escapejs }}"}'
+                        data-confirm-changed-body="You changed the name, address or map pin, so an admin must approve this center again. Until then, workers won't see it on the map."
+                        {% elif center.approval_status == "rejected" %}
+                        data-confirm-body="It goes back to an admin for another review."
+                        {% else %}
+                        data-confirm-body="It stays pending until an admin approves it."
+                        {% endif %}>Save changes</button>
                 <a class="btn btn-outline-dark" href="{% url 'cooling_points:my_cooling_centers' %}">Cancel</a>
-                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push">
+                <button type="submit" form="archive-form" class="btn btn-outline-danger sc-push"
+                        data-confirm="Archive {{ center.name }}?"
+                        data-confirm-body="Workers will no longer see it, and it won't get emergency requests. The record is kept."
+                        data-confirm-ok="Archive center" data-confirm-danger>
                     <i class="bi bi-archive" aria-hidden="true"></i>Archive center
                 </button>
             </div>
@@ -44,8 +58,7 @@
     </div>
     <p class="form-text mt-2 text-sm-end">Archived centers are hidden from workers. The record is kept.</p>
 
-    <form id="archive-form" method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}"
-          onsubmit="return confirm('Archive {{ center.name|escapejs }}? Workers will no longer see it.');">
+    <form id="archive-form" method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}">
         {% csrf_token %}
     </form>
 {% endblock %}
@@ -53,4 +66,5 @@
 {% block extra_js %}
     {% include "core/partials/leaflet_js.html" %}
     <script src="{% static 'cooling_points/js/pin_picker.js' %}"></script>
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

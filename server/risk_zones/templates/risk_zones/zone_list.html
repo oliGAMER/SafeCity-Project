@@ -67,10 +67,12 @@
                                 <a class="btn btn-sm btn-outline-dark" href="{% url 'risk_zones:edit_zone' zone.id %}">
                                     Edit<span class="visually-hidden"> {{ zone.name }}</span>
                                 </a>
-                                <form method="post" action="{% url 'risk_zones:archive_zone' zone.id %}"
-                                      onsubmit="return confirm('Archive {{ zone.name|escapejs }}? It will be hidden from the map.');">
+                                <form method="post" action="{% url 'risk_zones:archive_zone' zone.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            data-confirm="Archive {{ zone.name }}?"
+                                            data-confirm-body="It will be hidden from the zone list and the map, and it won't get weather updates. The record is kept."
+                                            data-confirm-ok="Archive zone" data-confirm-danger>
                                         Archive<span class="visually-hidden"> {{ zone.name }}</span>
                                     </button>
                                 </form>
@@ -90,4 +92,8 @@
         </div>
     {% endif %}
     </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

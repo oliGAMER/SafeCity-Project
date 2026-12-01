@@ -1,7 +1,11 @@
+import json
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+
+from core.test_utils import confirm_button, confirm_buttons
 
 from .forms import CoolingCenterRegistrationForm
 from .models import CoolingCenter
@@ -1083,3 +1087,99 @@ class LiveStatusTests(TestCase):
         self.assertContains(response, f'action="{self.url}"')
         self.assertContains(response, 'name="status" value="closed"')
         self.assertContains(response, 'name="change" value="1"')
+
+
+class CenterConfirmationTests(TestCase):
+    """Archive, Closed, Save changes, Approve and Reject ask "Are you sure?" first."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="confirm_volunteer", password="TestPass123!", role="volunteer")
+        cls.admin_user = User.objects.create_user(username="confirm_admin", password="TestPass123!", role="admin")
+
+    def make_center(self, approval_status="approved", **extra):
+        values = {
+            "name": "Gulshan", "manager": self.volunteer, "address": "Block 13-D, Karachi", "capacity": 40,
+            "operating_hours": "9:00 am - 7:00 pm", "amenities": "Water",
+            "latitude": "24.920700", "longitude": "67.092100",
+            "approval_status": approval_status, "status": "open",
+        }
+        values.update(extra)
+        return CoolingCenter.objects.create(**values)
+
+    def my_centers(self):
+        self.client.force_login(self.volunteer)
+        return self.client.get(reverse("cooling_points:my_cooling_centers"))
+
+    def edit_page(self, center):
+        self.client.force_login(self.volunteer)
+        return self.client.get(reverse("cooling_points:edit_cooling_center", args=[center.id]))
+
+    def test_archive_asks_first_on_my_centers_and_the_edit_page(self):
+        center = self.make_center()
+        for response in (self.my_centers(), self.edit_page(center)):
+            button = confirm_button(response, "Archive Gulshan?")
+            self.assertIn("won't get emergency requests", button["data-confirm-body"])
+            self.assertEqual(button["data-confirm-ok"], "Archive center")
+            self.assertIn("data-confirm-danger", button)
+
+    def test_closing_asks_but_open_and_full_do_not(self):
+        self.make_center()
+        asking = [b["value"] for b in confirm_buttons(self.my_centers()) if b.get("name") == "status"]
+        self.assertEqual(asking, ["closed"])
+
+    def test_a_closed_center_is_not_asked_again(self):
+        self.make_center(status="closed")
+        self.assertNotIn("Close Gulshan?", [b["data-confirm"] for b in confirm_buttons(self.my_centers())])
+
+    def test_save_warns_when_an_approved_center_goes_back_for_approval(self):
+        response = self.edit_page(self.make_center())
+        button = confirm_button(response, "Save changes to Gulshan?")
+        self.assertEqual(button["data-confirm-body"], "Workers will see the new details.")
+        self.assertIn("an admin must approve this center again", button["data-confirm-changed-body"])
+        saved = json.loads(button["data-confirm-saved"])
+        self.assertEqual(saved, {"#id_name": "Gulshan", "#id_address": "Block 13-D, Karachi",
+                                 "#id_latitude": "24.920700", "#id_longitude": "67.092100"})
+        for selector in saved:  # the fields it compares really exist on the page
+            self.assertContains(response, f'id="{selector[1:]}"')
+
+    def test_saved_values_stay_the_saved_ones_after_a_failed_save(self):
+        center = self.make_center()
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[center.id]), {
+            "name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40, "operating_hours": "",
+            "amenities": ["water"], "latitude": "24.930000", "longitude": "67.092100",
+        })
+        self.assertEqual(response.status_code, 200)  # invalid: hours are required
+        saved = json.loads(confirm_button(response, "Save changes to Gulshan?")["data-confirm-saved"])
+        self.assertEqual(saved["#id_latitude"], "24.920700")
+
+    def test_save_message_for_pending_and_rejected_centers(self):
+        for status, body in (("pending", "It stays pending until an admin approves it."),
+                             ("rejected", "It goes back to an admin for another review.")):
+            with self.subTest(status=status):
+                center = self.make_center(approval_status=status, name=f"Center {status}")
+                button = confirm_button(self.edit_page(center), f"Save changes to Center {status}?")
+                self.assertEqual(button["data-confirm-body"], body)
+                self.assertNotIn("data-confirm-saved", button)
+
+    def test_quotes_and_tags_in_names_are_safe(self):
+        name = 'Ali\'s "Shade" <b>Hall</b>'
+        response = self.edit_page(self.make_center(name=name))
+        button = confirm_button(response, f"Save changes to {name}?")
+        self.assertEqual(json.loads(button["data-confirm-saved"])["#id_name"], name)
+        self.assertNotContains(response, "<b>Hall</b>", html=False)
+
+    def test_approve_and_reject_ask_first_and_reject_needs_a_reason(self):
+        center = self.make_center(approval_status="pending")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        approve = confirm_button(response, "Approve Gulshan?")
+        reject = confirm_button(response, "Reject Gulshan?")
+        self.assertEqual(approve["data-confirm-ok"], "Approve center")
+        self.assertNotIn("data-confirm-danger", approve)
+        self.assertIn("data-confirm-danger", reject)
+        self.assertEqual(reject["data-confirm-needs"], f"#reason-{center.id}")
+        self.assertContains(response, f'id="reason-{center.id}"')
+        self.assertIn("Give a reason", reject["data-confirm-needs-message"])

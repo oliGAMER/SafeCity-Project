@@ -785,6 +785,24 @@ a.sc-user:hover .sc-avatar {
   }
 }
 
+/* "Are you sure?" dialog for critical actions (core/partials/confirm_dialog.html). */
+.sc-confirm {
+  --bs-modal-bg: var(--sc-surface);
+  --bs-modal-border-color: var(--sc-line);
+  --bs-modal-border-radius: var(--sc-radius-lg);
+  --bs-modal-header-border-color: var(--sc-line);
+  --bs-modal-footer-border-color: var(--sc-line);
+}
+
+.sc-confirm .modal-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.sc-confirm .modal-footer .btn {
+  min-height: 44px;
+}
+
 /* Cooling center form (US-2.1): map pin picker and the amenity checkbox grid. */
 .sc-map {
   height: 20rem;
