@@ -114,6 +114,8 @@ Admins choose which supplies are critical and whether centers low on one are dep
 | TC-2.5-04 | "Excluded" never pings those centers; if nobody is left, the reporter is told to call | Auto | `test_exclude_never_pings_centers_low_on_a_critical_supply`, `test_exclude_with_nobody_left_tells_the_reporter_to_call` | Only unflagged centers pinged; "No cooling center is available right now" | Pass (local) |
 | TC-2.5-05 | Admin chooses the critical supplies and the rule; there is one settings record | Auto | `test_defaults_are_water_and_first_aid_deprioritized`, `test_admin_chooses_which_supplies_are_critical`, `test_settings_page_is_a_single_record_with_checkboxes` | Defaults Water + First aid, deprioritized; changes saved; no second record | Pass (local) |
 | TC-2.5-06 | Flag Water, see it on Nearby, then clear it | Manual | My centers → Running low → tick Water → Save; open Nearby centers; untick and save | Water struck through "(running low)", then back to normal | Pass (28 Nov, local) |
+| TC-2.5-07 | An amenity removed after it was flagged no longer counts as low | Auto | `test_removing_an_amenity_clears_its_flag`, `test_adding_the_amenity_back_does_not_bring_the_flag_back`, `test_a_stale_flag_is_ignored_even_before_an_edit`, `test_a_flag_for_an_amenity_the_center_no_longer_offers_is_ignored` | Flag cleared on save; not back when re-added; routing ignores it | Pass (local) |
+| TC-2.5-08 | Only approved centers can flag low supplies | Auto | `test_only_approved_centers_can_flag` | Pending / rejected: 404 and no "Running low?" form | Pass (local) |
 
 ## US-2.6 Find nearby centers
 

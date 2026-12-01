@@ -1019,3 +1019,39 @@ class LowSuppliesTests(TestCase):
         self.flag("water")
         response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
         self.assertContains(response, '<s>Water</s> <span class="text-danger">(running low)</span>, Seating, First aid')
+
+    def edit_amenities(self, *keys):
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[self.center.id]), {
+            "name": "Edhi Point", "address": "Saddar", "capacity": 30, "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": list(keys), "latitude": "24.860000", "longitude": "67.030000",
+        })
+        self.assertEqual(response.status_code, 302)  # saved
+        self.center.refresh_from_db()
+
+    def test_removing_an_amenity_clears_its_flag(self):
+        self.flag("water", "first_aid")
+        self.edit_amenities("seating", "first_aid")
+        self.assertEqual(self.center.low_supplies, "First aid")
+        self.assertEqual(self.center.low_supply_keys(), {"first_aid"})
+
+    def test_adding_the_amenity_back_does_not_bring_the_flag_back(self):
+        self.flag("water")
+        self.edit_amenities("seating", "first_aid")
+        self.edit_amenities("water", "seating", "first_aid")
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_a_stale_flag_is_ignored_even_before_an_edit(self):
+        # e.g. saved before this fix: flagged Water, then Water was removed.
+        CoolingCenter.objects.filter(pk=self.center.pk).update(amenities="Seating", low_supplies="Water")
+        self.center.refresh_from_db()
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_only_approved_centers_can_flag(self):
+        self.client.force_login(self.volunteer)
+        for status in ("pending", "rejected"):
+            with self.subTest(status=status):
+                CoolingCenter.objects.filter(pk=self.center.pk).update(approval_status=status)
+                self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 404)
+                response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+                self.assertNotContains(response, f'action="{self.url}"')

@@ -33,6 +33,7 @@
                         <td>
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
+                            {% if center.approval_status == "approved" %}
                             <details class="mt-2">
                                 <summary class="small">
                                     Running low{% if center.low_supplies %}: <strong>{{ center.low_supplies }}</strong>{% else %}?{% endif %}
@@ -51,6 +52,7 @@
                                     <button type="submit" class="btn btn-sm btn-outline-dark">Save</button>
                                 </form>
                             </details>
+                            {% endif %}
                         </td>
                         <td>
                             {# Live controls only for approved centers (review on #27). #}

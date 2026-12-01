@@ -145,11 +145,16 @@ class CoolingCenter(models.Model):
     def __str__(self):
         return self.name
 
+    @classmethod
+    def amenity_keys_in(cls, text):
+        """Amenity keys named in comma-separated text: "Water, First aid" -> {"water", "first_aid"}."""
+        by_label = {label.lower(): key for key, label in cls.AMENITY_CHOICES}
+        return {by_label[part.strip().lower()] for part in text.split(",") if part.strip().lower() in by_label}
+
     def low_supply_keys(self):
-        """The amenities flagged as running low, as keys: e.g. {"water", "first_aid"}."""
-        by_label = {label.lower(): key for key, label in self.AMENITY_CHOICES}
-        return {by_label[part.strip().lower()] for part in self.low_supplies.split(",")
-                if part.strip().lower() in by_label}
+        """The amenities flagged as running low that the center still offers, as keys.
+        A flag for an amenity removed later is ignored, so routing never acts on it (review on #31)."""
+        return self.amenity_keys_in(self.low_supplies) & self.amenity_keys_in(self.amenities)
 
     def amenity_status(self):
         """Each amenity this center offers, with whether it's running low (US-2.5):
@@ -166,11 +171,10 @@ class CoolingCenter(models.Model):
     def set_low_supplies(self, keys):
         """Flag these amenities as running low (an empty list clears every flag).
         Only amenities this center actually offers can be flagged."""
-        offered = {label.lower() for label in self.amenities.split(", ") if label}
+        offered = self.amenity_keys_in(self.amenities)
         labels = dict(self.AMENITY_CHOICES)
         self.low_supplies = ", ".join(
-            labels[key] for key, _ in self.AMENITY_CHOICES
-            if key in keys and labels[key].lower() in offered
+            labels[key] for key, _ in self.AMENITY_CHOICES if key in keys and key in offered
         )
         self.save(update_fields=["low_supplies"])
 

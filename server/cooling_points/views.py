@@ -126,7 +126,9 @@ def edit_cooling_center(request,center_id):
     if request.method == "POST":
         form = CoolingCenterRegistrationForm(request.POST, instance=center)
         if form.is_valid():
-            form.save()
+            center = form.save()
+            # Drop "running low" flags for amenities the center no longer offers (review on #31).
+            center.set_low_supplies(center.low_supply_keys())
             messages.success(request, "Changes saved.")
             return redirect("cooling_points:my_cooling_centers")
     else:
@@ -245,12 +247,14 @@ def nearby_centers_data(request):
 @role_required("volunteer")
 @require_POST
 def update_low_supplies(request, center_id):
-    """Volunteers flag which amenities are running low (US-2.5). Unticking everything clears the flags."""
+    """Volunteers flag which amenities are running low (US-2.5). Unticking everything clears the flags.
+    Only the volunteer's own approved, unarchived centers, like the live status (review on #31)."""
     center = get_object_or_404(
         CoolingCenter,
         pk=center_id,
         manager=request.user,
         is_archived=False,
+        approval_status="approved",
     )
     center.set_low_supplies(request.POST.getlist("low_supplies"))
     if center.low_supplies:
