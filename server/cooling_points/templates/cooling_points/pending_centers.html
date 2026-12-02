@@ -29,6 +29,7 @@
                         <td>
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
+                            {% if center.review_reason %}<span class="sc-cell-sub"><strong>Resubmitted.</strong> Rejected before: {{ center.review_reason }}</span>{% endif %}
                         </td>
                         <td>
                             {{ center.manager.get_full_name|default:center.manager.username }}
@@ -51,11 +52,19 @@
                                 <input class="form-control form-control-sm" type="text" id="reason-{{ center.id }}" name="reason"
                                        maxlength="500" placeholder="Reason (required to reject)">
                                 <div class="sc-actions">
-                                    <button type="submit" class="btn btn-sm btn-primary">
+                                    <button type="submit" class="btn btn-sm btn-primary"
+                                            data-confirm="Approve {{ center.name }}?"
+                                            data-confirm-body="Workers will see it on the Nearby centers map, and the volunteer can start updating its status."
+                                            data-confirm-ok="Approve center">
                                         Approve<span class="visually-hidden"> {{ center.name }}</span>
                                     </button>
                                     <button type="submit" class="btn btn-sm btn-outline-danger"
-                                            formaction="{% url 'cooling_points:reject_cooling_center' center.id %}">
+                                            formaction="{% url 'cooling_points:reject_cooling_center' center.id %}"
+                                            data-confirm="Reject {{ center.name }}?"
+                                            data-confirm-body="Workers won't see it. The organization will see your reason and can edit and resubmit it."
+                                            data-confirm-ok="Reject center" data-confirm-danger
+                                            data-confirm-needs="#reason-{{ center.id }}"
+                                            data-confirm-needs-message="Give a reason for rejecting {{ center.name }}. The organization will see it.">
                                         Reject<span class="visually-hidden"> {{ center.name }}</span>
                                     </button>
                                 </div>
@@ -74,4 +83,8 @@
         </div>
     {% endif %}
     </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

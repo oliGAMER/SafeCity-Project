@@ -1,0 +1,123 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Emergency requests{% endblock %}
+{# Wireframes 08 and 10. Requests for the volunteer's own centers (US-4.2), accepted or declined (US-4.3) and resolved (US-4.5) here. #}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Emergency requests</h1>
+            <p>People near your centers who need help. This page checks for new requests every 10 seconds.</p>
+        </div>
+    </div>
+
+    <p class="alert alert-warning" id="requests-connection" role="status" hidden>
+        Can't reach SafeCity. Retrying every 10 seconds; keep this page open.
+    </p>
+
+    <div id="emergency-requests" data-refresh-url="{% url 'incidents:emergency_requests_data' %}"
+         data-ping-ids="{% for ping in pings %}{{ ping.id }}:{{ ping.response }}{% if not forloop.last %},{% endif %}{% endfor %}">
+    {% if pings %}
+        <ol class="list-unstyled d-grid gap-3">
+        {% for ping in pings %}
+            {% with incident=ping.incident %}
+            <li class="sc-panel" id="request-{{ ping.id }}">
+                <div class="sc-panel-body">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <strong>Report #{{ incident.pk }}</strong>
+                            <span class="sc-cell-sub">Sent {% with ago=ping.sent_at|timesince %}{% if ago == "0 minutes" %}just now{% else %}{{ ago }} ago{% endif %}{% endwith %} to {{ ping.center.name }}</span>
+                        </div>
+                        {% if ping.response == "pending" %}
+                            <span class="sc-badge sc-badge--pending">New</span>
+                        {% elif ping.response == "accepted" %}
+                            <span class="sc-badge sc-badge--open">Accepted</span>
+                        {% elif ping.response == "expired" %}
+                            <span class="sc-badge sc-badge--closed">Taken</span>
+                        {% else %}
+                            <span class="sc-badge sc-badge--closed">Declined</span>
+                        {% endif %}
+                    </div>
+
+                    {% if ping.response == "pending" or ping.response == "accepted" %}
+                        <ul class="list-unstyled small mt-2 mb-2">
+                            <li class="{% if incident.victim_status == 'unconscious' %}fw-bold{% endif %}"><i class="bi bi-person" aria-hidden="true"></i> {{ incident.get_victim_status_display }}</li>
+                            <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ ping.distance_km|floatformat:1 }} km from {{ ping.center.name }}</li>
+                            {% if incident.note %}<li><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ incident.note }}</li>{% endif %}
+                            <li><i class="bi bi-pin-map" aria-hidden="true"></i> {{ incident.latitude|stringformat:'s' }}, {{ incident.longitude|stringformat:'s' }}</li>
+                            {% if incident.reporter_contact %}<li><i class="bi bi-telephone" aria-hidden="true"></i> Reporter: <a href="tel:{{ incident.reporter_contact }}">{{ incident.reporter_contact }}</a></li>{% endif %}
+                        </ul>
+                        <a class="btn btn-sm btn-outline-dark" target="_blank" rel="noopener"
+                           href="https://www.google.com/maps/dir/?api=1&amp;destination={{ incident.latitude|stringformat:'s' }},{{ incident.longitude|stringformat:'s' }}">
+                            Get directions<span class="visually-hidden"> to report #{{ incident.pk }}</span>
+                        </a>
+                    {% endif %}
+
+                    {% if ping.response == "pending" %}
+                        <form method="post" action="{% url 'incidents:accept_request' ping.id %}" class="mt-3">
+                            {% csrf_token %}
+                            <p class="fw-semibold mb-2">Accept: how will you help?</p>
+                            <div class="d-grid gap-2 d-sm-flex">
+                                <button type="submit" name="response_type" value="dispatch" class="btn btn-primary">
+                                    Send a team to the location<span class="visually-hidden"> for report #{{ incident.pk }}</span>
+                                </button>
+                                <button type="submit" name="response_type" value="on_site" class="btn btn-outline-dark">
+                                    Receive the person at {{ ping.center.name }}<span class="visually-hidden"> for report #{{ incident.pk }}</span>
+                                </button>
+                            </div>
+                        </form>
+                        <form method="post" action="{% url 'incidents:decline_request' ping.id %}" class="mt-2">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                    data-confirm="Decline report #{{ incident.pk }}?"
+                                    data-confirm-body="The other centers can still accept it."
+                                    data-confirm-ok="Decline request" data-confirm-danger>
+                                Decline<span class="visually-hidden"> report #{{ incident.pk }}</span>
+                            </button>
+                        </form>
+                    {% elif ping.response == "accepted" %}
+                        <p class="mt-3 mb-2">
+                            <strong>You accepted:</strong> {{ incident.get_response_type_display }}.
+                            The reporter can see that help is coming.
+                        </p>
+                        {# US-4.5: close it with the outcome once the person is safe or handed over. #}
+                        <form method="post" action="{% url 'incidents:resolve_request' ping.id %}">
+                            {% csrf_token %}
+                            <label class="form-label fw-semibold" for="outcome-{{ ping.id }}">Outcome</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <select class="form-select w-auto" name="outcome" id="outcome-{{ ping.id }}" required>
+                                    <option value="">Choose the outcome</option>
+                                    {% for value, label in outcomes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-primary">
+                                    Mark resolved / safe<span class="visually-hidden"> report #{{ incident.pk }}</span>
+                                </button>
+                            </div>
+                        </form>
+                    {% elif ping.response == "expired" %}
+                        <p class="mt-2 mb-0 text-body-secondary">Another center accepted this request. Nothing to do.</p>
+                    {% else %}
+                        <p class="mt-2 mb-0 text-body-secondary">You declined this request.</p>
+                    {% endif %}
+                </div>
+            </li>
+            {% endwith %}
+        {% endfor %}
+        </ol>
+    {% else %}
+        <div class="sc-panel">
+            <div class="sc-empty">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <h2>No emergency requests right now</h2>
+                <p>When someone nearby reports an emergency, it shows up here.</p>
+            </div>
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'incidents/js/requests_refresh.js' %}"></script>
+    {% include "core/partials/confirm_dialog.html" %}
+{% endblock %}

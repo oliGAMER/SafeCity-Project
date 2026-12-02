@@ -7,6 +7,7 @@
         <div>
             <h1>My centers</h1>
             <p>Cooling centers you registered. New ones stay pending until an admin approves them.</p>
+            <p class="form-text">Change Open, Full or Closed and the number of people inside here. Workers see it on the Nearby centers map within about 10 seconds.</p>
         </div>
         <a class="btn btn-primary" href="{% url 'cooling_points:register_cooling_center' %}">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>Register a center
@@ -32,22 +33,82 @@
                         <td>
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
+                            {% if center.approval_status == "approved" %}
+                            <details class="mt-2">
+                                <summary class="small">
+                                    Running low{% if center.low_supplies %}: <strong>{{ center.low_supplies }}</strong>{% else %}?{% endif %}
+                                </summary>
+                                <form method="post" action="{% url 'cooling_points:update_low_supplies' center.id %}" class="mt-2">
+                                    {% csrf_token %}
+                                    {% for key, label, is_low in center.amenity_status %}
+                                        <div class="form-check sc-choice">
+                                            <input class="form-check-input" type="checkbox" name="low_supplies" value="{{ key }}"
+                                                   id="low-{{ center.id }}-{{ key }}" {% if is_low %}checked{% endif %}>
+                                            <label class="form-check-label" for="low-{{ center.id }}-{{ key }}">{{ label }}</label>
+                                        </div>
+                                    {% empty %}
+                                        <p class="form-text mb-2">This center has no amenities listed. Add them with Edit first.</p>
+                                    {% endfor %}
+                                    <button type="submit" class="btn btn-sm btn-outline-dark">Save</button>
+                                </form>
+                            </details>
+                            {% endif %}
                         </td>
-                        <td class="sc-num">{{ center.current_occupancy }} / {{ center.capacity }}</td>
-                        <td><span class="sc-badge sc-badge--{{ center.status }}">{{ center.get_status_display }}</span></td>
+                        <td>
+                            {# Live controls only for approved centers (review on #27). #}
+                            {% if center.approval_status == "approved" %}
+                            <form method="post" action="{% url 'cooling_points:update_live_status' center.id %}" class="sc-live sc-occupancy">
+                                {% csrf_token %}
+                                <button type="submit" name="change" value="-1" class="btn btn-outline-dark"
+                                        {% if center.current_occupancy <= 0 %}disabled{% endif %}>
+                                    <span aria-hidden="true">−</span><span class="visually-hidden">One person left {{ center.name }}</span>
+                                </button>
+                                <span class="sc-num"><strong>{{ center.current_occupancy }}</strong> / {{ center.capacity }}</span>
+                                <button type="submit" name="change" value="1" class="btn btn-outline-dark"
+                                        {% if center.current_occupancy >= center.capacity %}disabled{% endif %}>
+                                    <span aria-hidden="true">+</span><span class="visually-hidden">One person arrived at {{ center.name }}</span>
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="sc-num">{{ center.current_occupancy }} / {{ center.capacity }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="sc-badge sc-badge--{{ center.status }}">{{ center.get_status_display }}</span>
+                            {% if center.approval_status == "approved" %}
+                            <form method="post" action="{% url 'cooling_points:update_live_status' center.id %}"
+                                  class="sc-live btn-group mt-2" role="group" aria-label="Status of {{ center.name }}">
+                                {% csrf_token %}
+                                {% for value, label in center.STATUS_CHOICES %}
+                                    <button type="submit" name="status" value="{{ value }}"
+                                            class="btn {% if center.status == value %}btn-dark{% else %}btn-outline-dark{% endif %}"
+                                            {% if center.status == value %}aria-pressed="true"{% endif %}
+                                            {% if value == "closed" and center.status != "closed" %}
+                                            data-confirm="Close {{ center.name }}?"
+                                            data-confirm-body="Workers will see it as Closed, and it won't get emergency requests until you open it again."
+                                            data-confirm-ok="Close center"
+                                            {% endif %}>{{ label }}</button>
+                                {% endfor %}
+                            </form>
+                            {% else %}
+                            <span class="sc-cell-sub">Available once approved</span>
+                            {% endif %}
+                        </td>
                         <td>
                             <span class="sc-badge sc-badge--{{ center.approval_status }}">{{ center.get_approval_status_display }}</span>
-                            {% if center.review_reason %}<span class="sc-cell-sub">{{ center.review_reason }}</span>{% endif %}
+                            {% if center.review_reason %}<span class="sc-cell-sub">{% if center.approval_status == "pending" %}Rejected before: {% endif %}{{ center.review_reason }}</span>{% endif %}
                         </td>
                         <td>
                             <div class="sc-actions justify-content-end">
                                 <a class="btn btn-sm btn-outline-dark" href="{% url 'cooling_points:edit_cooling_center' center.id %}">
                                     Edit<span class="visually-hidden"> {{ center.name }}</span>
                                 </a>
-                                <form method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}"
-                                      onsubmit="return confirm('Archive {{ center.name|escapejs }}? Workers will no longer see it.');">
+                                <form method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Archive {{ center.name }}?"
+                                        data-confirm-body="Workers will no longer see it, and it won't get emergency requests. The record is kept."
+                                        data-confirm-ok="Archive center" data-confirm-danger>
                                         Archive<span class="visually-hidden"> {{ center.name }}</span>
                                     </button>
                                 </form>
@@ -67,4 +128,8 @@
         </div>
     {% endif %}
     </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

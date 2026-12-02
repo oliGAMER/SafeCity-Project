@@ -1,0 +1,96 @@
+{% extends "core/base.html" %}
+
+{% block title %}Incidents{% endblock %}
+{# Wireframe 15 (admins). Archive is US-4.8; search, filters and export are US-4.6. #}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Incidents</h1>
+            <p>Every emergency report, newest first. Archiving hides a report from the lists but keeps it on record.</p>
+        </div>
+    </div>
+
+    <ul class="nav nav-pills mb-3" aria-label="Which reports">
+        <li class="nav-item">
+            <a class="nav-link{% if not show_archived %} active{% endif %}"{% if not show_archived %} aria-current="page"{% endif %} href="{% url 'incidents:incident_list' %}">Not archived</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link{% if show_archived %} active{% endif %}"{% if show_archived %} aria-current="page"{% endif %} href="{% url 'incidents:incident_list' %}?show=archived">Archived</a>
+        </li>
+    </ul>
+
+    <div class="sc-panel">
+    {% if page_obj.object_list %}
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Report</th>
+                        <th scope="col">Reported</th>
+                        <th scope="col">Area</th>
+                        <th scope="col">The person</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Accepted by</th>
+                        <th scope="col">Response time</th>
+                        <th scope="col">Outcome</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for report in page_obj %}
+                    <tr>
+                        <th scope="row">#{{ report.pk }}</th>
+                        <td>{{ report.created_at|date:"j M Y, g:i a" }}</td>
+                        <td>{{ report.risk_zone.name|default:"—" }}</td>
+                        <td>{{ report.get_victim_status_display }}</td>
+                        <td>
+                            <span class="sc-badge {% if report.status == 'open' %}sc-badge--pending{% elif report.status == 'accepted' %}sc-badge--full{% elif report.status == 'resolved' %}sc-badge--open{% else %}sc-badge--closed{% endif %}">{{ report.get_status_display }}</span>
+                        </td>
+                        <td>{{ report.accepted_center.name|default:"—" }}</td>
+                        <td>{{ report.response_time_label|default:"—" }}</td>
+                        <td>{{ report.get_outcome_display|default:"—" }}</td>
+                        <td>
+                            {% if report.status != "archived" %}
+                            <form method="post" action="{% url 'incidents:archive_incident' report.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Archive report #{{ report.pk }}?"
+                                        data-confirm-body="It will be hidden from the lists and the requests pages, but kept on record.{% if report.status == "open" or report.status == "accepted" %} It is still {{ report.get_status_display|lower }}, so only archive it if it was a mistake.{% endif %}"
+                                        data-confirm-ok="Archive report" data-confirm-danger>
+                                    Archive<span class="visually-hidden"> report #{{ report.pk }}</span>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="px-3 pb-3" aria-label="Incident pages">
+            <ul class="pagination mb-0">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?{% if show_archived %}show=archived&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a></li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?{% if show_archived %}show=archived&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    {% else %}
+        <div class="sc-empty">
+            <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+            <h2>{% if show_archived %}No archived reports{% else %}No emergency reports yet{% endif %}</h2>
+            <p>{% if show_archived %}Archived reports show up here.{% else %}Reports sent from "Report an emergency" show up here.{% endif %}</p>
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/confirm_dialog.html" %}
+{% endblock %}

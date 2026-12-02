@@ -1,7 +1,8 @@
 /*
  * SafeCity theme on top of Bootstrap 5.3.
- * Light and high-contrast: workers read this on phones in direct sun.
+ * Light and high-contrast by default: workers read this on phones in direct sun.
  * Near-black actions (as in the wireframes) and one heat-orange accent.
+ * A dark theme (data-bs-theme="dark" on <html>) redefines the --sc-* colors at the end of this block.
  */
 
 :root {
@@ -20,6 +21,32 @@
   --sc-danger-strong: #991b1b;
   --sc-ok: #15803d;
   --sc-warn: #a16207;
+
+  /* Tints for alerts and badges: soft background, border, text. */
+  --sc-ok-soft: #f0fdf4;
+  --sc-ok-line: #bbf7d0;
+  --sc-ok-ink: #14532d;
+  --sc-warn-soft: #fefce8;
+  --sc-warn-line: #fde68a;
+  --sc-warn-ink: #713f12;
+  --sc-danger-soft: #fef2f2;
+  --sc-danger-line: #fecaca;
+  --sc-danger-line-strong: #fca5a5;
+  --sc-danger-ink: #7f1d1d;
+
+  /* Primary button, checked boxes, text selection, placeholders and shadows. */
+  --sc-on-ink: #ffffff;
+  --sc-ink-hover: #000000;
+  --sc-check: var(--sc-ink);
+  --sc-selection: #fed7aa;
+  --sc-placeholder: #8a827b;
+  --sc-hover-wash: rgba(28, 25, 23, 0.05);
+  --sc-shadow-rgb: 28, 25, 23;
+
+  /* The emergency red is the same in both themes, so the button always looks the same. */
+  --sc-emergency: #b91c1c;
+  --sc-emergency-strong: #991b1b;
+  --sc-emergency-active: #7f1d1d;
 
   --sc-topbar-h: 3.5rem;
   --sc-sidebar-w: 15rem;
@@ -40,10 +67,66 @@
   --bs-focus-ring-color: rgba(194, 65, 12, 0.35);
 }
 
+/* Dark theme: stone-gray surfaces, near-white text and a lighter orange,
+   so text stays at least 4.5:1 on the dark panels. Light stays the default. */
+:root[data-bs-theme="dark"] {
+  --sc-ink: #f5f5f4;
+  --sc-ink-2: #d6d3d1;
+  --sc-muted: #a8a29e;
+  --sc-bg: #0c0a09;
+  --sc-surface: #1c1917;
+  --sc-sunken: #292524;
+  --sc-line: #44403c;
+  --sc-line-strong: #57534e;
+  --sc-heat: #fb923c;
+  --sc-heat-strong: #fdba74;
+  --sc-heat-soft: #431407;
+  --sc-danger: #f87171;
+  --sc-danger-strong: #fca5a5;
+  --sc-ok: #4ade80;
+  --sc-warn: #facc15;
+
+  --sc-ok-soft: #052e16;
+  --sc-ok-line: #166534;
+  --sc-ok-ink: #bbf7d0;
+  --sc-warn-soft: #422006;
+  --sc-warn-line: #854d0e;
+  --sc-warn-ink: #fde68a;
+  --sc-danger-soft: #450a0a;
+  --sc-danger-line: #7f1d1d;
+  --sc-danger-line-strong: #991b1b;
+  --sc-danger-ink: #fecaca;
+
+  --sc-on-ink: #1c1917;
+  --sc-ink-hover: #ffffff;
+  --sc-check: #ea580c;
+  --sc-selection: #7c2d12;
+  --sc-placeholder: #9c948d;
+  --sc-hover-wash: rgba(255, 255, 255, 0.06);
+  --sc-shadow-rgb: 0, 0, 0;
+
+  --bs-body-color-rgb: 245, 245, 244;
+  --bs-link-color-rgb: 251, 146, 60;
+  --bs-link-hover-color-rgb: 253, 186, 116;
+}
+
+/* The logo is a dark tile, so give it a thin outline on the dark top bar. */
+:root[data-bs-theme="dark"] .sc-brand img,
+:root[data-bs-theme="dark"] .sc-auth-brand img {
+  border-radius: 22%;
+  box-shadow: 0 0 0 1px var(--sc-line-strong);
+}
+
+/* Bootstrap draws disabled outline buttons near-black, which vanishes on dark. */
+:root[data-bs-theme="dark"] .btn-outline-dark {
+  --bs-btn-disabled-color: var(--sc-ink);
+  --bs-btn-disabled-border-color: var(--sc-line-strong);
+}
+
 /* ---------- Browser surfaces ---------- */
 
 ::selection {
-  background: #fed7aa;
+  background: var(--sc-selection);
   color: var(--sc-ink);
 }
 
@@ -77,7 +160,7 @@ table,
   padding: 0.5rem 1rem;
   background: var(--sc-surface);
   border-radius: var(--sc-radius);
-  box-shadow: 0 2px 4px rgba(28, 25, 23, 0.08), 0 8px 20px -8px rgba(28, 25, 23, 0.25);
+  box-shadow: 0 2px 4px rgba(var(--sc-shadow-rgb), 0.08), 0 8px 20px -8px rgba(var(--sc-shadow-rgb), 0.25);
 }
 
 /* ---------- Bootstrap components ---------- */
@@ -88,16 +171,16 @@ table,
 }
 
 .btn-primary {
-  --bs-btn-color: #fff;
+  --bs-btn-color: var(--sc-on-ink);
   --bs-btn-bg: var(--sc-ink);
   --bs-btn-border-color: var(--sc-ink);
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: #000;
-  --bs-btn-hover-border-color: #000;
-  --bs-btn-active-color: #fff;
-  --bs-btn-active-bg: #000;
-  --bs-btn-active-border-color: #000;
-  --bs-btn-disabled-color: #fff;
+  --bs-btn-hover-color: var(--sc-on-ink);
+  --bs-btn-hover-bg: var(--sc-ink-hover);
+  --bs-btn-hover-border-color: var(--sc-ink-hover);
+  --bs-btn-active-color: var(--sc-on-ink);
+  --bs-btn-active-bg: var(--sc-ink-hover);
+  --bs-btn-active-border-color: var(--sc-ink-hover);
+  --bs-btn-disabled-color: var(--sc-on-ink);
   --bs-btn-disabled-bg: var(--sc-ink);
   --bs-btn-disabled-border-color: var(--sc-ink);
 }
@@ -115,25 +198,25 @@ table,
 
 .btn-outline-danger {
   --bs-btn-color: var(--sc-danger);
-  --bs-btn-border-color: #fca5a5;
+  --bs-btn-border-color: var(--sc-danger-line-strong);
   --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: var(--sc-danger);
-  --bs-btn-hover-border-color: var(--sc-danger);
-  --bs-btn-active-bg: var(--sc-danger-strong);
-  --bs-btn-active-border-color: var(--sc-danger-strong);
+  --bs-btn-hover-bg: var(--sc-emergency);
+  --bs-btn-hover-border-color: var(--sc-emergency);
+  --bs-btn-active-bg: var(--sc-emergency-strong);
+  --bs-btn-active-border-color: var(--sc-emergency-strong);
   --bs-btn-focus-shadow-rgb: 185, 28, 28;
 }
 
 .btn-emergency {
   --bs-btn-color: #fff;
-  --bs-btn-bg: var(--sc-danger);
-  --bs-btn-border-color: var(--sc-danger);
+  --bs-btn-bg: var(--sc-emergency);
+  --bs-btn-border-color: var(--sc-emergency);
   --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: var(--sc-danger-strong);
-  --bs-btn-hover-border-color: var(--sc-danger-strong);
+  --bs-btn-hover-bg: var(--sc-emergency-strong);
+  --bs-btn-hover-border-color: var(--sc-emergency-strong);
   --bs-btn-active-color: #fff;
-  --bs-btn-active-bg: #7f1d1d;
-  --bs-btn-active-border-color: #7f1d1d;
+  --bs-btn-active-bg: var(--sc-emergency-active);
+  --bs-btn-active-border-color: var(--sc-emergency-active);
   --bs-btn-focus-shadow-rgb: 185, 28, 28;
 }
 
@@ -153,7 +236,7 @@ table,
 }
 
 .form-control::placeholder {
-  color: #8a827b;
+  color: var(--sc-placeholder);
 }
 
 .form-control:focus,
@@ -169,8 +252,8 @@ table,
 }
 
 .form-check-input:checked {
-  background-color: var(--sc-ink);
-  border-color: var(--sc-ink);
+  background-color: var(--sc-check);
+  border-color: var(--sc-check);
 }
 
 /* Radio and checkbox groups: one 44px-tall tap row per choice. */
@@ -224,21 +307,21 @@ table,
 }
 
 .alert-success {
-  --bs-alert-color: #14532d;
-  --bs-alert-bg: #f0fdf4;
-  --bs-alert-border-color: #bbf7d0;
+  --bs-alert-color: var(--sc-ok-ink);
+  --bs-alert-bg: var(--sc-ok-soft);
+  --bs-alert-border-color: var(--sc-ok-line);
 }
 
 .alert-danger {
-  --bs-alert-color: #7f1d1d;
-  --bs-alert-bg: #fef2f2;
-  --bs-alert-border-color: #fecaca;
+  --bs-alert-color: var(--sc-danger-ink);
+  --bs-alert-bg: var(--sc-danger-soft);
+  --bs-alert-border-color: var(--sc-danger-line);
 }
 
 .alert-warning {
-  --bs-alert-color: #713f12;
-  --bs-alert-bg: #fefce8;
-  --bs-alert-border-color: #fde68a;
+  --bs-alert-color: var(--sc-warn-ink);
+  --bs-alert-bg: var(--sc-warn-soft);
+  --bs-alert-border-color: var(--sc-warn-line);
 }
 
 .alert-info {
@@ -302,6 +385,22 @@ table,
 
 .sc-icon-btn .bi {
   margin: 0;
+}
+
+/* Light/dark switch: 44px tap target; moon in light mode, sun in dark mode. */
+.sc-theme-toggle {
+  --bs-btn-font-size: 1.25rem;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.sc-theme-toggle .bi-sun,
+:root[data-bs-theme="dark"] .sc-theme-toggle .bi-moon {
+  display: none;
+}
+
+:root[data-bs-theme="dark"] .sc-theme-toggle .bi-sun {
+  display: inline-block;
 }
 
 .sc-user {
@@ -414,7 +513,7 @@ a.sc-user:hover .sc-avatar {
 }
 
 .sc-nav .nav-link:hover {
-  background: rgba(28, 25, 23, 0.05);
+  background: var(--sc-hover-wash);
   color: var(--sc-ink);
 }
 
@@ -576,17 +675,17 @@ a.sc-user:hover .sc-avatar {
 .sc-badge--approved,
 .sc-badge--verified {
   color: var(--sc-ok);
-  background: #f0fdf4;
+  background: var(--sc-ok-soft);
 }
 
 .sc-badge--pending {
   color: var(--sc-warn);
-  background: #fefce8;
+  background: var(--sc-warn-soft);
 }
 
 .sc-badge--rejected {
   color: var(--sc-danger);
-  background: #fef2f2;
+  background: var(--sc-danger-soft);
 }
 
 .sc-badge--full {
@@ -651,7 +750,7 @@ a.sc-user:hover .sc-avatar {
 .sc-action:hover {
   color: var(--sc-ink);
   border-color: var(--sc-line-strong);
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 6px 16px -10px rgba(28, 25, 23, 0.2);
+  box-shadow: 0 1px 2px rgba(var(--sc-shadow-rgb), 0.04), 0 6px 16px -10px rgba(var(--sc-shadow-rgb), 0.2);
 }
 
 .sc-action > .bi:first-child {
@@ -683,7 +782,7 @@ a.sc-user:hover .sc-avatar {
 .sc-emergency {
   padding: 1.25rem 1.5rem;
   background: var(--sc-surface);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--sc-danger-line);
   border-radius: var(--sc-radius-lg);
 }
 
@@ -730,6 +829,11 @@ a.sc-user:hover .sc-avatar {
   margin: 0 auto;
 }
 
+.sc-auth-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .sc-auth-brand {
   display: flex;
   flex-direction: column;
@@ -760,7 +864,7 @@ a.sc-user:hover .sc-avatar {
   background: var(--sc-surface);
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-lg);
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 12px 32px -16px rgba(28, 25, 23, 0.18);
+  box-shadow: 0 1px 2px rgba(var(--sc-shadow-rgb), 0.04), 0 12px 32px -16px rgba(var(--sc-shadow-rgb), 0.18);
 }
 
 .sc-auth-card h1 {
@@ -785,6 +889,24 @@ a.sc-user:hover .sc-avatar {
   }
 }
 
+/* "Are you sure?" dialog for critical actions (core/partials/confirm_dialog.html). */
+.sc-confirm {
+  --bs-modal-bg: var(--sc-surface);
+  --bs-modal-border-color: var(--sc-line);
+  --bs-modal-border-radius: var(--sc-radius-lg);
+  --bs-modal-header-border-color: var(--sc-line);
+  --bs-modal-footer-border-color: var(--sc-line);
+}
+
+.sc-confirm .modal-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.sc-confirm .modal-footer .btn {
+  min-height: 44px;
+}
+
 /* Cooling center form (US-2.1): map pin picker and the amenity checkbox grid. */
 .sc-map {
   height: 20rem;
@@ -798,6 +920,57 @@ a.sc-user:hover .sc-avatar {
     height: 26rem;
   }
 }
+
+/* Dark maps: flip the light OpenStreetMap tiles into a dark map. Only the tiles are
+   filtered; pins, circles, zones and the "you are here" dot keep their real colors. */
+:root[data-bs-theme="dark"] .leaflet-container {
+  background: var(--sc-sunken);
+}
+
+:root[data-bs-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+:root[data-bs-theme="dark"] .leaflet-bar a,
+:root[data-bs-theme="dark"] .leaflet-bar a.leaflet-disabled {
+  background-color: var(--sc-surface);
+  border-bottom-color: var(--sc-line);
+  color: var(--sc-ink);
+}
+
+:root[data-bs-theme="dark"] .leaflet-bar a:hover {
+  background-color: var(--sc-sunken);
+}
+
+:root[data-bs-theme="dark"] .leaflet-bar a.leaflet-disabled {
+  color: var(--sc-muted);
+}
+
+:root[data-bs-theme="dark"] .leaflet-control-attribution {
+  background: rgba(28, 25, 23, 0.85);
+  color: var(--sc-ink-2);
+}
+
+:root[data-bs-theme="dark"] .leaflet-control-attribution a {
+  color: var(--sc-heat);
+}
+
+:root[data-bs-theme="dark"] .leaflet-popup-content-wrapper,
+:root[data-bs-theme="dark"] .leaflet-popup-tip,
+:root[data-bs-theme="dark"] .leaflet-tooltip {
+  background: var(--sc-surface);
+  color: var(--sc-ink);
+  border-color: var(--sc-line-strong);
+}
+
+:root[data-bs-theme="dark"] .leaflet-container a.leaflet-popup-close-button {
+  color: var(--sc-muted);
+}
+
+:root[data-bs-theme="dark"] .leaflet-tooltip-top::before { border-top-color: var(--sc-surface); }
+:root[data-bs-theme="dark"] .leaflet-tooltip-bottom::before { border-bottom-color: var(--sc-surface); }
+:root[data-bs-theme="dark"] .leaflet-tooltip-left::before { border-left-color: var(--sc-surface); }
+:root[data-bs-theme="dark"] .leaflet-tooltip-right::before { border-right-color: var(--sc-surface); }
 
 .sc-choice-grid .sc-fieldset {
   display: grid;
@@ -815,3 +988,8 @@ a.sc-user:hover .sc-avatar {
   gap: 0.5rem;
   min-width: 14rem;
 }
+
+/* US-2.4: live status controls on My centers. Tap targets at least 44 px. */
+.sc-live .btn { min-width: 2.75rem; min-height: 2.75rem; }
+.sc-occupancy { display: inline-flex; align-items: center; gap: .5rem; }
+.sc-occupancy .sc-num { white-space: nowrap; }

@@ -1,0 +1,130 @@
+{% extends "core/base.html" %}
+
+{% block title %}Heat risk map{% endblock %}
+{% block extra_head %}
+    {% include "core/partials/leaflet_css.html" %}
+    <style>
+        .hm-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+        .hm-legend li { display: flex; align-items: center; gap: .5rem; }
+        .hm-swatch { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid; flex: none; }
+        .hm-swatch[data-severity="none"]      { background: #15803d55; border-color: #15803d; }
+        .hm-swatch[data-severity="watch"]     { background: #eab30855; border-color: #a16207; }
+        .hm-swatch[data-severity="warning"]   { background: #ea580c55; border-color: #c2410c; }
+        .hm-swatch[data-severity="emergency"] { background: #dc262655; border-color: #b91c1c; }
+        #heat-map.sc-map { height: 70vh; min-height: 22rem; }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="sc-page-header">
+        <div>
+            <h1>Heat risk map</h1>
+            <p>Each circle is a risk zone, colored by its current heat severity.</p>
+        </div>
+    </div>
+
+    <div class="sc-panel">
+        <div class="sc-panel-body">
+            <ul class="hm-legend mb-3" aria-label="Legend">
+                {% for value, label in severities %}
+                <li><span class="hm-swatch" data-severity="{{ value }}" aria-hidden="true"></span>{{ label }}</li>
+                {% endfor %}
+            </ul>
+            <div id="heat-map" class="sc-map mb-2" role="region" aria-label="Map of risk zones by heat severity"></div>
+            <p id="map-status" class="form-text mb-0" role="status" aria-live="polite">Loading zones&hellip;</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/leaflet_js.html" %}
+    <script>
+        const DATA_URL = "{% url 'risk_zones:heat_map_data' %}";
+        const REFRESH_MS = {{ refresh_ms }};
+        // Same palette as the theme (--sc-ok, --sc-warn, --sc-heat, --sc-danger); Leaflet needs literal colors.
+        const STYLES = {
+            none:      {color: "#15803d", fillColor: "#15803d"},
+            watch:     {color: "#a16207", fillColor: "#eab308"},
+            warning:   {color: "#c2410c", fillColor: "#ea580c"},
+            emergency: {color: "#b91c1c", fillColor: "#dc2626"},
+        };
+
+        const map = L.map("heat-map").setView([24.8607, 67.0011], 11);  // Karachi
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    {attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+
+        const status = document.getElementById("map-status");
+        const circles = new Map();   // zone id -> Leaflet circle
+        let firstLoad = true;
+
+        function circleStyle(severity) {
+            return Object.assign({weight: 2, fillOpacity: 0.4}, STYLES[severity] || STYLES.none);
+        }
+
+        function popupFor(zone) {
+            const box = document.createElement("div");
+            const title = document.createElement("strong");
+            title.textContent = zone.name;
+            box.appendChild(title);
+            const lines = ["Severity: " + zone.severity_label];
+            if (zone.heat_index !== null) {
+                lines.push("Heat index: " + zone.heat_index + "\u00b0C");
+                lines.push(zone.temperature + "\u00b0C, " + zone.humidity + "% humidity");
+            } else {
+                lines.push("No weather reading yet");
+            }
+            lines.forEach(function (text) {
+                box.appendChild(document.createElement("br"));
+                box.appendChild(document.createTextNode(text));
+            });
+            return box;   // built with textContent, so zone names can't inject HTML
+        }
+
+        function render(zones) {
+            const seen = new Set();
+            zones.forEach(function (zone) {
+                seen.add(zone.id);
+                const center = [zone.latitude, zone.longitude];
+                let circle = circles.get(zone.id);
+                if (!circle) {
+                    circle = L.circle(center, {radius: zone.radius_meters}).addTo(map);
+                    circles.set(zone.id, circle);
+                } else {
+                    circle.setLatLng(center);
+                    circle.setRadius(zone.radius_meters);
+                }
+                circle.setStyle(circleStyle(zone.severity));
+                if (circle.getPopup()) {
+                    circle.setPopupContent(popupFor(zone));
+                } else {
+                    circle.bindPopup(popupFor(zone));
+                }
+            });
+            circles.forEach(function (circle, id) {   // archived or removed zones
+                if (!seen.has(id)) { circle.remove(); circles.delete(id); }
+            });
+            if (firstLoad && circles.size) {
+                map.fitBounds(L.featureGroup(Array.from(circles.values())).getBounds().pad(0.1));
+            }
+            firstLoad = false;
+        }
+
+        async function refresh() {
+            try {
+                const response = await fetch(DATA_URL, {headers: {"Accept": "application/json"}});
+                if (!response.ok) { throw new Error("HTTP " + response.status); }
+                const data = await response.json();
+                render(data.zones);
+                status.textContent = data.zones.length
+                    ? "Updated " + new Date().toLocaleTimeString() + ". Refreshes every " + (REFRESH_MS / 1000) + " seconds."
+                    : "There are no risk zones yet.";
+            } catch (error) {
+                status.textContent = "Could not refresh the map. Showing the last data; trying again shortly.";
+            }
+        }
+
+        refresh();
+        setInterval(function () { if (!document.hidden) { refresh(); } }, REFRESH_MS);
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) { refresh(); } });
+    </script>
+{% endblock %}

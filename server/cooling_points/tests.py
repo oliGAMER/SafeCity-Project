@@ -1,7 +1,13 @@
+import json
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 
+from core.test_utils import confirm_button, confirm_buttons
+
+from .forms import CoolingCenterRegistrationForm
 from .models import CoolingCenter
 
 
@@ -409,6 +415,129 @@ class CoolingCenterManagementTests(TestCase):
 
         self.assertFalse(self.center.is_archived)
 
+
+class ReapprovalAfterEditTests(TestCase):
+    """Editing the name, address or pin of an approved center sends it back to an admin."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="reapprove_volunteer", password="TestPass123!", role="volunteer")
+        cls.admin_user = User.objects.create_user(username="reapprove_admin", password="TestPass123!", role="admin")
+
+    def make_center(self, approval_status="approved"):
+        # Only a decided center has a reason and date; a new pending one has neither.
+        decision = {"approved": {"review_reason": "Looks good.", "reviewed_at": timezone.now()},
+                    "rejected": {"review_reason": "Pin is in the sea.", "reviewed_at": timezone.now()}}
+        return CoolingCenter.objects.create(
+            name="Gulshan", manager=self.volunteer, address="Block 13-D, Karachi", capacity=40,
+            operating_hours="9:00 am - 7:00 pm", amenities="Water",
+            latitude="24.920700", longitude="67.092100",
+            approval_status=approval_status, **decision.get(approval_status, {}),
+        )
+
+    def edit(self, center, **changes):
+        data = {"name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40,
+                "operating_hours": "9:00 am - 7:00 pm", "amenities": ["water"],
+                "latitude": "24.920700", "longitude": "67.092100"}
+        data.update(changes)
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[center.id]), data, follow=True)
+        center.refresh_from_db()
+        return response
+
+    def test_changing_hours_keeps_the_approval(self):
+        center = self.make_center()
+        response = self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.assertEqual(center.approval_status, "approved")
+        self.assertContains(response, "Changes saved.")
+
+    def test_changing_capacity_or_amenities_keeps_the_approval(self):
+        for changes in ({"capacity": 60}, {"amenities": ["water", "fans"]}):
+            with self.subTest(changes=changes):
+                center = self.make_center()
+                response = self.edit(center, **changes)
+                self.assertEqual(center.approval_status, "approved")
+                self.assertContains(response, "Changes saved.")
+
+    def test_an_invalid_edit_changes_nothing(self):
+        center = self.make_center()
+        response = self.edit(center, latitude="30.000000")  # far outside Karachi
+        self.assertContains(response, "The pin must be inside Karachi.")
+        self.assertEqual((center.approval_status, str(center.latitude)), ("approved", "24.920700"))
+
+    def test_reviewed_fields_are_name_address_and_pin(self):
+        # Adding a field here sends every edit of it back to an admin; change this test on purpose.
+        self.assertEqual(CoolingCenter.REVIEWED_FIELDS, ("name", "address", "latitude", "longitude"))
+
+    def test_unchanged_amenities_are_not_counted_as_changed(self):
+        center = self.make_center()
+        data = {"name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40,
+                "operating_hours": "9:00 am - 7:00 pm", "amenities": ["water"],
+                "latitude": "24.920700", "longitude": "67.092100"}
+        self.assertNotIn("amenities", CoolingCenterRegistrationForm(data, instance=center).changed_data)
+
+    def test_retyping_the_same_pin_keeps_the_approval(self):
+        center = self.make_center()
+        self.edit(center, latitude="24.9207", longitude="67.0921")
+        self.assertEqual(center.approval_status, "approved")
+
+    def test_moving_the_pin_sends_it_back_for_approval(self):
+        center = self.make_center()
+        response = self.edit(center, latitude="24.930000")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertEqual(center.review_reason, "")
+        self.assertIsNone(center.reviewed_at)
+        self.assertContains(response, "is back with an admin for approval")
+        self.assertNotIn(center, CoolingCenter.objects.public())
+
+    def test_changing_the_name_or_address_sends_it_back(self):
+        for field, value in (("name", "Gulshan Centre"), ("address", "New Road, Karachi")):
+            with self.subTest(field=field):
+                center = self.make_center()
+                self.edit(center, **{field: value})
+                self.assertEqual(center.approval_status, "pending")
+
+    def test_editing_a_rejected_center_resubmits_it(self):
+        center = self.make_center("rejected")
+        response = self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertNotContains(response, "approved again")
+        self.assertContains(response, "Rejected before: Pin is in the sea.")
+
+    def test_admin_queue_shows_the_old_rejection_reason(self):
+        center = self.make_center("rejected")
+        self.edit(center, operating_hours="8:00 am - 8:00 pm")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "<strong>Resubmitted.</strong> Rejected before: Pin is in the sea.", html=False)
+
+    def test_editing_a_pending_center_keeps_it_pending(self):
+        center = self.make_center("pending")
+        response = self.edit(center, latitude="24.930000")
+        self.assertEqual(center.approval_status, "pending")
+        self.assertContains(response, "Changes saved.")
+
+    def test_sent_back_center_is_in_the_admin_queue(self):
+        center = self.make_center()
+        self.edit(center, latitude="24.930000")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        self.assertContains(response, "Gulshan")
+
+    def test_edit_page_warns_before_saving(self):
+        self.client.force_login(self.volunteer)
+        for status, text in (("approved", "sends this center back to an admin for approval"),
+                             ("rejected", "sends this center back to an admin for another review")):
+            with self.subTest(status=status):
+                center = self.make_center(status)
+                response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[center.id]))
+                self.assertContains(response, text)
+        pending = self.make_center("pending")
+        response = self.client.get(reverse("cooling_points:edit_cooling_center", args=[pending.id]))
+        self.assertNotContains(response, "sends this center back")
+
+
 class CoolingCenterPageLayoutTests(TestCase):
 
     def setUp(self):
@@ -807,3 +936,347 @@ class NearbyCentersTests(TestCase):
         self.assertContains(self.client.get(reverse("home")), "Find a cooling center")
         self.client.force_login(self.worker)
         self.assertContains(self.client.get(reverse("home")), "Find water and shade close to you")
+
+
+class LiveStatusTests(TestCase):
+    """US-2.4: volunteers set Open / Full / Closed and people inside; workers see it live."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="live_volunteer", password="TestPass123!", role="volunteer")
+        cls.other = User.objects.create_user(username="live_other", password="TestPass123!", role="volunteer")
+        cls.worker = User.objects.create_user(username="live_worker", password="TestPass123!", role="worker")
+
+    def setUp(self):
+        self.center = self.make_center("Gulshan", capacity=3)
+        self.url = reverse("cooling_points:update_live_status", args=[self.center.id])
+
+    def make_center(self, name, manager=None, **extra):
+        values = {"manager": manager or self.volunteer, "address": "Karachi", "capacity": 30,
+                  "latitude": 24.92, "longitude": 67.09, "approval_status": "approved", "status": "open"}
+        values.update(extra)
+        return CoolingCenter.objects.create(name=name, **values)
+
+    def post(self, data, user=None):
+        self.client.force_login(user or self.volunteer)
+        response = self.client.post(self.url, data, follow=True)
+        self.center.refresh_from_db()
+        return response
+
+    # Changing status and people inside
+    def test_volunteer_can_change_status(self):
+        response = self.post({"status": "closed"})
+        self.assertEqual(self.center.status, "closed")
+        self.assertContains(response, "Gulshan: Closed, 0 of 3 people inside.")
+
+    def test_plus_and_minus_change_people_inside(self):
+        self.post({"change": "1"})
+        self.post({"change": "1"})
+        self.post({"change": "-1"})
+        self.assertEqual(self.center.current_occupancy, 1)
+
+    def test_reaching_capacity_switches_open_to_full(self):
+        self.post({"occupancy": "3"})
+        self.assertEqual(self.center.status, "full")
+
+    def test_a_status_chosen_at_capacity_is_kept(self):
+        self.post({"status": "closed", "occupancy": "3"})
+        self.assertEqual(self.center.status, "closed")
+
+    # Card item 2: occupancy can't exceed capacity
+    def test_people_inside_stay_between_zero_and_capacity(self):
+        response = self.post({"change": "-1"})
+        self.assertContains(response, "People inside must be between 0 and 3.")
+        self.post({"occupancy": "4"})
+        self.assertEqual(self.center.current_occupancy, 0)
+
+    def test_a_non_number_shows_an_error(self):
+        self.assertContains(self.post({"occupancy": "abc"}), "Enter the number of people as a whole number.")
+
+    def test_an_unknown_status_is_rejected(self):
+        self.assertContains(self.post({"status": "party"}), "Choose Open, Full or Closed.")
+        self.assertEqual(self.center.status, "open")
+
+    # Who can change it
+    def test_another_volunteers_center_is_not_found(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.url, {"status": "closed"}).status_code, 404)
+
+    def test_workers_get_403(self):
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.post(self.url, {"status": "closed"}).status_code, 403)
+
+    def test_status_change_requires_post(self):
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_archived_center_cannot_be_changed(self):
+        self.center.is_archived = True
+        self.center.save()
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.post(self.url, {"status": "closed"}).status_code, 404)
+
+    # Card item 3: Full and Closed centers are excluded from dispatch
+    def test_only_open_centers_with_room_are_available_for_dispatch(self):
+        self.make_center("Full", status="full")
+        self.make_center("Closed", status="closed")
+        self.make_center("Open but at capacity", capacity=5, current_occupancy=5)
+        self.make_center("Pending", approval_status="pending")
+        self.make_center("Archived", is_archived=True)
+        names = set(CoolingCenter.objects.available_for_dispatch().values_list("name", flat=True))
+        self.assertEqual(names, {"Gulshan"})
+
+    # Card item 1: the public map picks the change up
+    def test_nearby_data_returns_the_live_status(self):
+        self.post({"status": "full", "occupancy": "2"})
+        data = self.client.get(reverse("cooling_points:nearby_centers_data")).json()
+        self.assertEqual(data["centers"], [{"id": self.center.id, "status": "full",
+                                            "status_label": "Full", "occupancy": 2, "capacity": 3}])
+
+    def test_nearby_page_refreshes_itself_and_shows_people_inside(self):
+        response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
+        self.assertContains(response, f'data-refresh-url="{reverse("cooling_points:nearby_centers_data")}"')
+        self.assertContains(response, f'data-center-id="{self.center.id}"')
+        self.assertContains(response, "0 of 3</span> people inside")
+
+    # Review on #27: Full reopens, and only approved centers can be changed
+    def test_plus_to_capacity_switches_to_full(self):
+        for _ in range(3):
+            self.post({"change": "1"})
+        self.assertEqual((self.center.current_occupancy, self.center.status), (3, "full"))
+
+    def test_minus_from_full_at_capacity_reopens(self):
+        for _ in range(3):
+            self.post({"change": "1"})
+        response = self.post({"change": "-1"})
+        self.assertEqual((self.center.current_occupancy, self.center.status), (2, "open"))
+        self.assertContains(response, "Gulshan: Open, 2 of 3 people inside.")
+
+    def test_full_chosen_below_capacity_stays_full(self):
+        self.post({"status": "full", "occupancy": "2"})
+        self.post({"change": "-1"})
+        self.assertEqual((self.center.current_occupancy, self.center.status), (1, "full"))
+
+    def test_pending_and_rejected_centers_cannot_be_changed(self):
+        self.client.force_login(self.volunteer)
+        for approval in ("pending", "rejected"):
+            center = self.make_center(approval.title(), approval_status=approval, status="closed")
+            url = reverse("cooling_points:update_live_status", args=[center.id])
+            self.assertEqual(self.client.post(url, {"status": "open"}).status_code, 404)
+            center.refresh_from_db()
+            self.assertEqual(center.status, "closed")
+
+    def test_my_centers_hides_controls_until_approved(self):
+        pending = self.make_center("Pending", approval_status="pending", status="closed")
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        pending_url = reverse("cooling_points:update_live_status", args=[pending.id])
+        self.assertNotContains(response, f'action="{pending_url}"')
+        self.assertContains(response, "Available once approved", count=1)
+
+    def test_empty_nearby_page_still_refreshes(self):
+        CoolingCenter.objects.all().delete()
+        response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
+        self.assertContains(response, "No cooling centers yet")
+        self.assertContains(response, f'id="nearby-list" data-refresh-url="{reverse("cooling_points:nearby_centers_data")}"')
+
+    def test_my_centers_has_status_buttons_and_counter(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, f'action="{self.url}"')
+        self.assertContains(response, 'name="status" value="closed"')
+        self.assertContains(response, 'name="change" value="1"')
+
+
+class LowSuppliesTests(TestCase):
+    """US-2.5: volunteers flag amenities that are running low; the listing marks them."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="low_volunteer", password="TestPass123!", role="volunteer")
+        cls.other = User.objects.create_user(username="low_other", password="TestPass123!", role="volunteer")
+        cls.worker = User.objects.create_user(username="low_worker", password="TestPass123!", role="worker")
+
+    def setUp(self):
+        self.center = CoolingCenter.objects.create(
+            name="Edhi Point", manager=self.volunteer, address="Saddar", capacity=30,
+            latitude=24.86, longitude=67.03, approval_status="approved", status="open",
+            amenities="Water, Seating, First aid",
+        )
+        self.url = reverse("cooling_points:update_low_supplies", args=[self.center.id])
+
+    def flag(self, *keys):
+        self.client.force_login(self.volunteer)
+        response = self.client.post(self.url, {"low_supplies": list(keys)}, follow=True)
+        self.center.refresh_from_db()
+        return response
+
+    def test_volunteer_can_flag_and_clear_low_supplies(self):
+        response = self.flag("water", "first_aid")
+        self.assertEqual(self.center.low_supplies, "Water, First aid")
+        self.assertContains(response, "Edhi Point: running low on Water, First aid.")
+        response = self.flag()
+        self.assertEqual(self.center.low_supplies, "")
+        self.assertContains(response, "Edhi Point: no supplies running low.")
+
+    def test_only_amenities_the_center_offers_can_be_flagged(self):
+        self.flag("water", "fans")
+        self.assertEqual(self.center.low_supply_keys(), {"water"})
+
+    def test_only_the_owner_can_flag_and_only_by_post(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 404)
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 403)
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_my_centers_offers_the_centers_own_amenities(self):
+        self.client.force_login(self.volunteer)
+        response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+        self.assertContains(response, f'action="{self.url}"')
+        self.assertContains(response, 'value="water"')
+        self.assertNotContains(response, 'name="low_supplies" value="fans"')
+
+    def test_my_centers_shows_what_is_flagged(self):
+        response = self.flag("water")
+        self.assertContains(response, "Running low: <strong>Water</strong>", html=False)
+
+    def test_nearby_listing_marks_low_supplies_unavailable(self):
+        self.flag("water")
+        response = self.client.get(reverse("cooling_points:nearby_cooling_centers"))
+        self.assertContains(response, '<s>Water</s> <span class="text-danger">(running low)</span>, Seating, First aid')
+
+    def edit_amenities(self, *keys):
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[self.center.id]), {
+            "name": "Edhi Point", "address": "Saddar", "capacity": 30, "operating_hours": "9:00 am - 7:00 pm",
+            "amenities": list(keys), "latitude": "24.860000", "longitude": "67.030000",
+        })
+        self.assertEqual(response.status_code, 302)  # saved
+        self.center.refresh_from_db()
+
+    def test_removing_an_amenity_clears_its_flag(self):
+        self.flag("water", "first_aid")
+        self.edit_amenities("seating", "first_aid")
+        self.assertEqual(self.center.low_supplies, "First aid")
+        self.assertEqual(self.center.low_supply_keys(), {"first_aid"})
+
+    def test_adding_the_amenity_back_does_not_bring_the_flag_back(self):
+        self.flag("water")
+        self.edit_amenities("seating", "first_aid")
+        self.edit_amenities("water", "seating", "first_aid")
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_a_stale_flag_is_ignored_even_before_an_edit(self):
+        # e.g. saved before this fix: flagged Water, then Water was removed.
+        CoolingCenter.objects.filter(pk=self.center.pk).update(amenities="Seating", low_supplies="Water")
+        self.center.refresh_from_db()
+        self.assertEqual(self.center.low_supply_keys(), set())
+
+    def test_only_approved_centers_can_flag(self):
+        self.client.force_login(self.volunteer)
+        for status in ("pending", "rejected"):
+            with self.subTest(status=status):
+                CoolingCenter.objects.filter(pk=self.center.pk).update(approval_status=status)
+                self.assertEqual(self.client.post(self.url, {"low_supplies": ["water"]}).status_code, 404)
+                response = self.client.get(reverse("cooling_points:my_cooling_centers"))
+                self.assertNotContains(response, f'action="{self.url}"')
+
+
+class CenterConfirmationTests(TestCase):
+    """Archive, Closed, Save changes, Approve and Reject ask "Are you sure?" first."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.volunteer = User.objects.create_user(username="confirm_volunteer", password="TestPass123!", role="volunteer")
+        cls.admin_user = User.objects.create_user(username="confirm_admin", password="TestPass123!", role="admin")
+
+    def make_center(self, approval_status="approved", **extra):
+        values = {
+            "name": "Gulshan", "manager": self.volunteer, "address": "Block 13-D, Karachi", "capacity": 40,
+            "operating_hours": "9:00 am - 7:00 pm", "amenities": "Water",
+            "latitude": "24.920700", "longitude": "67.092100",
+            "approval_status": approval_status, "status": "open",
+        }
+        values.update(extra)
+        return CoolingCenter.objects.create(**values)
+
+    def my_centers(self):
+        self.client.force_login(self.volunteer)
+        return self.client.get(reverse("cooling_points:my_cooling_centers"))
+
+    def edit_page(self, center):
+        self.client.force_login(self.volunteer)
+        return self.client.get(reverse("cooling_points:edit_cooling_center", args=[center.id]))
+
+    def test_archive_asks_first_on_my_centers_and_the_edit_page(self):
+        center = self.make_center()
+        for response in (self.my_centers(), self.edit_page(center)):
+            button = confirm_button(response, "Archive Gulshan?")
+            self.assertIn("won't get emergency requests", button["data-confirm-body"])
+            self.assertEqual(button["data-confirm-ok"], "Archive center")
+            self.assertIn("data-confirm-danger", button)
+
+    def test_closing_asks_but_open_and_full_do_not(self):
+        self.make_center()
+        asking = [b["value"] for b in confirm_buttons(self.my_centers()) if b.get("name") == "status"]
+        self.assertEqual(asking, ["closed"])
+
+    def test_a_closed_center_is_not_asked_again(self):
+        self.make_center(status="closed")
+        self.assertNotIn("Close Gulshan?", [b["data-confirm"] for b in confirm_buttons(self.my_centers())])
+
+    def test_save_warns_when_an_approved_center_goes_back_for_approval(self):
+        response = self.edit_page(self.make_center())
+        button = confirm_button(response, "Save changes to Gulshan?")
+        self.assertEqual(button["data-confirm-body"], "Workers will see the new details.")
+        self.assertIn("an admin must approve this center again", button["data-confirm-changed-body"])
+        saved = json.loads(button["data-confirm-saved"])
+        self.assertEqual(saved, {"#id_name": "Gulshan", "#id_address": "Block 13-D, Karachi",
+                                 "#id_latitude": "24.920700", "#id_longitude": "67.092100"})
+        for selector in saved:  # the fields it compares really exist on the page
+            self.assertContains(response, f'id="{selector[1:]}"')
+
+    def test_saved_values_stay_the_saved_ones_after_a_failed_save(self):
+        center = self.make_center()
+        self.client.force_login(self.volunteer)
+        response = self.client.post(reverse("cooling_points:edit_cooling_center", args=[center.id]), {
+            "name": "Gulshan", "address": "Block 13-D, Karachi", "capacity": 40, "operating_hours": "",
+            "amenities": ["water"], "latitude": "24.930000", "longitude": "67.092100",
+        })
+        self.assertEqual(response.status_code, 200)  # invalid: hours are required
+        saved = json.loads(confirm_button(response, "Save changes to Gulshan?")["data-confirm-saved"])
+        self.assertEqual(saved["#id_latitude"], "24.920700")
+
+    def test_save_message_for_pending_and_rejected_centers(self):
+        for status, body in (("pending", "It stays pending until an admin approves it."),
+                             ("rejected", "It goes back to an admin for another review.")):
+            with self.subTest(status=status):
+                center = self.make_center(approval_status=status, name=f"Center {status}")
+                button = confirm_button(self.edit_page(center), f"Save changes to Center {status}?")
+                self.assertEqual(button["data-confirm-body"], body)
+                self.assertNotIn("data-confirm-saved", button)
+
+    def test_quotes_and_tags_in_names_are_safe(self):
+        name = 'Ali\'s "Shade" <b>Hall</b>'
+        response = self.edit_page(self.make_center(name=name))
+        button = confirm_button(response, f"Save changes to {name}?")
+        self.assertEqual(json.loads(button["data-confirm-saved"])["#id_name"], name)
+        self.assertNotContains(response, "<b>Hall</b>", html=False)
+
+    def test_approve_and_reject_ask_first_and_reject_needs_a_reason(self):
+        center = self.make_center(approval_status="pending")
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("cooling_points:pending_cooling_centers"))
+        approve = confirm_button(response, "Approve Gulshan?")
+        reject = confirm_button(response, "Reject Gulshan?")
+        self.assertEqual(approve["data-confirm-ok"], "Approve center")
+        self.assertNotIn("data-confirm-danger", approve)
+        self.assertIn("data-confirm-danger", reject)
+        self.assertEqual(reject["data-confirm-needs"], f"#reason-{center.id}")
+        self.assertContains(response, f'id="reason-{center.id}"')
+        self.assertIn("Give a reason", reject["data-confirm-needs-message"])

@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block content %}
 {% if user.is_authenticated %}
@@ -67,6 +68,13 @@
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
+                <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
+                <div><strong>Heat risk map</strong><span>See which parts of the city are at Watch, Warning or Emergency.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
     </ul>
     {% elif user.role == "admin" %}
     <ul class="sc-action-list sc-page-narrow">
@@ -78,9 +86,37 @@
             </a>
         </li>
         <li>
+            <a class="sc-action" href="{% url 'incidents:incident_list' %}">
+                <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+                <div><strong>Incidents</strong><span>See every emergency report, and archive closed or mistaken ones.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
             <a class="sc-action" href="{% url 'risk_zones:zone_list' %}">
                 <i class="bi bi-map" aria-hidden="true"></i>
                 <div><strong>Risk zones</strong><span>Draw, edit and archive the city's heat risk zones.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
+                <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
+                <div><strong>Heat risk map</strong><span>See each zone colored by its current heat severity.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:response_rates' %}">
+                <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+                <div><strong>Check-in rates</strong><span>See how many workers answer the heat check-in prompt.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:severity_history' %}">
+                <i class="bi bi-graph-up" aria-hidden="true"></i>
+                <div><strong>Severity history</strong><span>See how each zone&rsquo;s heat severity changed over time, and export it.</span></div>
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
@@ -95,11 +131,21 @@
         {% endif %}
     </ul>
     {% else %}
+    <div id="heat-alert" class="sc-page-narrow mb-3" hidden
+         data-check-url="{% url 'risk_zones:worker_alert' %}" data-csrf="{{ csrf_token }}"
+         data-help-url="{% url 'incidents:report_emergency' %}"></div>
     <ul class="sc-action-list sc-page-narrow">
         <li>
             <a class="sc-action" href="{% url 'cooling_points:nearby_cooling_centers' %}">
                 <i class="bi bi-geo-alt" aria-hidden="true"></i>
                 <div><strong>Nearby cooling centers</strong><span>Find water and shade close to you.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
+                <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
+                <div><strong>Heat risk map</strong><span>See how dangerous the heat is in each part of the city.</span></div>
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
@@ -127,4 +173,10 @@
     </div>
 
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+    {% if user.is_authenticated and user.role == "worker" %}
+    <script src="{% static 'risk_zones/js/heat_alert.js' %}"></script>
+    {% endif %}
 {% endblock %}
