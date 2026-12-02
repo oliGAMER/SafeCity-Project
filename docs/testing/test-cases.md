@@ -163,7 +163,7 @@ Changing the name, address or map pin of an approved center sends it back to an 
 | TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
 | TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
 | TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed |
-| TC-3.2-07 | Runs every hour on the live site | Manual | Not built yet (Trello item 4) | — | Not built |
+| TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | To run after release |
 
 ## US-4.1 Report an emergency
 
