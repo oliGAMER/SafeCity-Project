@@ -2,7 +2,7 @@
 // (a center accepted, or no center is left to answer) and reload to show it, so the reporter
 // sees it within 15 seconds. Pauses while the tab is hidden and checks again when it comes back.
 // If the server can't be reached, say so instead of quietly showing an old status.
-// A resolved report (US-4.5) won't change again, so its page doesn't check.
+// A resolved (US-4.5) or archived (US-4.8) report won't change again, so its page doesn't check.
 (function () {
     const box = document.getElementById("report-status");
     if (!box || !window.fetch || "final" in box.dataset) return;

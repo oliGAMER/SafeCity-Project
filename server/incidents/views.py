@@ -1,6 +1,7 @@
 import logging
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -77,8 +78,11 @@ def try_again(request, public_id):
     try:
         with transaction.atomic():
             report = IncidentReport.objects.select_for_update().get(pk=report.pk)
-            if report.status != IncidentReport.Status.OPEN:
+            if report.status == IncidentReport.Status.ACCEPTED:
                 messages.info(request, "A center already accepted your report.")
+                return redirect("incidents:report_received", public_id=report.public_id)
+            if report.status != IncidentReport.Status.OPEN:
+                messages.info(request, "This report is closed.")
                 return redirect("incidents:report_received", public_id=report.public_id)
             if report.pings.filter(response=DispatchPing.Response.PENDING).exists():
                 messages.info(request, "Your report is still waiting for a center to answer.")
@@ -203,6 +207,45 @@ def resolve_request(request, ping_id):
             "It has left your list, and the record is kept.",
         )
     return redirect("incidents:emergency_requests")
+
+
+INCIDENTS_PER_PAGE = 50
+
+
+@role_required("admin")
+def incident_list(request):
+    """Every emergency report for admins, newest first (wireframe 15, US-4.8).
+
+    Archived reports are hidden unless "Archived" is chosen; they are never deleted.
+    """
+    show_archived = request.GET.get("show") == "archived"
+    reports = IncidentReport.objects.select_related("risk_zone", "accepted_center")
+    if show_archived:
+        reports = reports.filter(status=IncidentReport.Status.ARCHIVED)
+    else:
+        reports = reports.exclude(status=IncidentReport.Status.ARCHIVED)
+    page_obj = Paginator(reports, INCIDENTS_PER_PAGE).get_page(request.GET.get("page"))
+    return render(request, "incidents/incident_list.html", {"page_obj": page_obj, "show_archived": show_archived})
+
+
+@role_required("admin")
+@require_POST
+def archive_incident(request, report_id):
+    """Archive a resolved or mistaken report (US-4.8): status archived, the row is kept.
+
+    It leaves the incident list and the volunteers' requests pages; nobody can accept or
+    resolve it any more. The report is locked, so it can't be archived while a center is
+    answering at the same moment.
+    """
+    with transaction.atomic():
+        report = get_object_or_404(IncidentReport.objects.select_for_update(), pk=report_id)
+        if report.status == IncidentReport.Status.ARCHIVED:
+            messages.info(request, f"Report #{report.pk} is already archived.")
+        else:
+            report.status = IncidentReport.Status.ARCHIVED
+            report.save(update_fields=["status"])
+            messages.success(request, f"Report #{report.pk} archived. It's hidden from the lists and kept on record.")
+    return redirect("incidents:incident_list")
 
 
 def not_waiting_message(ping):

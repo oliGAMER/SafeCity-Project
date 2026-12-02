@@ -2,9 +2,11 @@ from django.urls import path
 
 from .views import (
     accept_request,
+    archive_incident,
     decline_request,
     emergency_requests,
     emergency_requests_data,
+    incident_list,
     report_emergency,
     report_received,
     report_status_data,
@@ -15,6 +17,8 @@ from .views import (
 app_name = "incidents"
 
 urlpatterns = [
+    path("", incident_list, name="incident_list"),
+    path("<int:report_id>/archive/", archive_incident, name="archive_incident"),
     path("report/", report_emergency, name="report_emergency"),
     path("requests/", emergency_requests, name="emergency_requests"),
     path("requests/data/", emergency_requests_data, name="emergency_requests_data"),
