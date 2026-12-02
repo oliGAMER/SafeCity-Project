@@ -2,6 +2,7 @@ from math import isfinite
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,6 +19,7 @@ from .alerts import (
     response_rates as get_response_rates,
 )
 from .forms import RiskZoneForm
+from .history import HistoryFilterForm, history_csv_response, history_queryset, zone_summaries
 from .geo import find_overlaps
 from .models import CheckIn, RiskZone
 from .weather import refresh_all_zones
@@ -238,3 +240,48 @@ def response_rates(request):
         "risk_zones/response_rates.html",
         {"rows": rows, "total": total, "help_requests": recent_help_requests()},
     )
+
+
+HISTORY_PAGE_SIZE = 50
+
+
+def _history_filters(form):
+    """The form's filters as keyword arguments (empty when nothing was chosen)."""
+    cleaned = form.cleaned_data
+    return {key: cleaned.get(key) for key in ("zone", "start", "end")}
+
+
+@role_required("admin")
+@require_GET
+def severity_history(request):
+    """Every severity change per zone, filtered by zone and date range (US-3.5)."""
+    form = HistoryFilterForm(request.GET or None)
+    valid = form.is_valid() if form.is_bound else True
+    filters = _history_filters(form) if form.is_bound and valid else {}
+
+    changes = history_queryset(**filters) if valid else history_queryset().none()
+    page_obj = Paginator(changes, HISTORY_PAGE_SIZE).get_page(request.GET.get("page"))
+
+    params = request.GET.copy()
+    params.pop("page", None)
+    return render(
+        request,
+        "risk_zones/history.html",
+        {
+            "form": form,
+            "page_obj": page_obj,
+            "summaries": zone_summaries(changes) if valid else [],
+            "query": params.urlencode(),
+        },
+    )
+
+
+@role_required("admin")
+@require_GET
+def severity_history_export(request):
+    """The same filtered history as a CSV download (US-3.5)."""
+    form = HistoryFilterForm(request.GET)
+    if not form.is_valid():
+        # Send them back to the page, which shows what is wrong with the filters.
+        return redirect(f"{reverse('risk_zones:severity_history')}?{request.GET.urlencode()}")
+    return history_csv_response(history_queryset(**_history_filters(form)))

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import archive_zone, create_zone, edit_zone, heat_map, heat_map_data, refresh_weather, respond_to_check_in, response_rates, worker_alert, zone_list
+from .views import archive_zone, create_zone, edit_zone, heat_map, heat_map_data, refresh_weather, respond_to_check_in, response_rates, severity_history, severity_history_export, worker_alert, zone_list
 
 app_name = "risk_zones"
 
@@ -14,5 +14,7 @@ urlpatterns = [
     path("alerts/check/", worker_alert, name="worker_alert"),
     path("alerts/check-in/<int:check_in_id>/", respond_to_check_in, name="check_in_respond"),
     path("alerts/response-rates/", response_rates, name="response_rates"),
+    path("history/", severity_history, name="severity_history"),
+    path("history/export/", severity_history_export, name="severity_history_export"),
     path("refresh-weather/", refresh_weather, name="refresh_weather"),
 ]
