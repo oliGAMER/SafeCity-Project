@@ -19,6 +19,7 @@
     {% elif user.role == "admin" %}
         {% nav_link "cooling_points:pending_cooling_centers" "Pending centers" "patch-check" %}
         {% nav_link "risk_zones:zone_list" "Risk zones" "map" "risk_zones:create_zone" "risk_zones:edit_zone" %}
+        {% nav_link "risk_zones:response_rates" "Check-in rates" "clipboard-data" %}
         {% if user.is_staff %}
             {% nav_link "admin:index" "Django admin" "sliders" %}
         {% endif %}

@@ -20,3 +20,9 @@ def find_overlaps(zones):
                 overlaps[zone_a.pk].append(zone_b)
                 overlaps[zone_b.pk].append(zone_a)
     return overlaps
+
+
+def zone_contains(zone, latitude, longitude):
+    """True when the point is inside the zone's circle."""
+    center_lat, center_lng = zone.center
+    return distance_km(center_lat, center_lng, latitude, longitude) * 1000 <= zone.radius_meters
