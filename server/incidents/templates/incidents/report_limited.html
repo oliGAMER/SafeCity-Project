@@ -1,26 +1,28 @@
 {% extends "core/base.html" %}
+{% load report_text %}
 
-{% block title %}Too many reports{% endblock %}
+{% block title %}{% say "limited_title" %}{% endblock %}
+{% block topbar_tools %}{% include "incidents/partials/language_switch.html" %}{% endblock %}
 
 {% block content %}
 <div class="sc-page-narrow">
     <div class="sc-page-header">
         <div>
-            <h1>Too many reports from this network</h1>
-            <p>Your report was <strong>not</strong> sent.</p>
+            <h1>{% say "limited_heading" %}</h1>
+            <p>{% say "limited_not_sent" %}</p>
         </div>
     </div>
 
     <div class="alert alert-danger" role="alert">
         <div>
-            <strong>If someone needs help, call now.</strong>
-            Call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a>.
+            <strong>{% say "limited_call" %}</strong>
+            {% say "call_now" %}
         </div>
     </div>
 
-    <p>To stop spam, SafeCity accepts only a limited number of reports without an account from one
-       network in a short time. Please try again in a few minutes, or
-       <a href="{% url 'accounts:login' %}">log in</a> to report without this limit.</p>
+    {% url 'accounts:login' as login_url %}
+    {% say_link "log_in" login_url as login_link %}
+    <p>{% say "limited_explain" login=login_link %}</p>
 
     {# The same call buttons as everywhere else. No report button, since reporting is blocked. #}
     {% include "core/partials/emergency.html" with hide_report=True %}

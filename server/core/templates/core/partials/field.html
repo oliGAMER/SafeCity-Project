@@ -1,11 +1,12 @@
 {% comment %}
 One form field with its label, help text and errors.
 A field object can set `hide_optional = True` when the form decides in clean() whether it is needed.
+Pass optional_text to show "(optional)" in another language (the Urdu report page).
 {% endcomment %}
 {% if field.widget_type == "radioselect" or field.widget_type == "checkboxselectmultiple" %}
 <fieldset class="mb-3 sc-fieldset" id="{{ field.auto_id }}_group"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_helptext"{% endif %}>
     <legend class="form-label">
-        {{ field.label }}{% if not field.field.required and not field.field.hide_optional %} <span class="text-body-secondary fw-normal">(optional)</span>{% endif %}
+        {{ field.label }}{% if not field.field.required and not field.field.hide_optional %} <span class="text-body-secondary fw-normal">{{ optional_text|default:"(optional)" }}</span>{% endif %}
     </legend>
     {% for choice in field %}
     <div class="form-check sc-choice">
@@ -23,7 +24,7 @@ A field object can set `hide_optional = True` when the form decides in clean() w
 {% else %}
 <div class="mb-3" id="{{ field.auto_id }}_group">
     <label class="form-label" for="{{ field.id_for_label }}">
-        {{ field.label }}{% if not field.field.required and not field.field.hide_optional %} <span class="text-body-secondary fw-normal">(optional)</span>{% endif %}
+        {{ field.label }}{% if not field.field.required and not field.field.hide_optional %} <span class="text-body-secondary fw-normal">{{ optional_text|default:"(optional)" }}</span>{% endif %}
     </label>
     {{ field }}
     {% if field.help_text %}
