@@ -65,6 +65,35 @@ def report_received(request, public_id):
     })
 
 
+@require_POST
+def try_again(request, public_id):
+    """Wireframe 07b "Try again": ask more centers about the same report when none is left to answer.
+
+    Decided on #30. Only for an open report with no request still waiting; centers already
+    asked are skipped, and no second report is made. The report is locked, so a double tap
+    asks each center only once.
+    """
+    report = get_object_or_404(IncidentReport, public_id=public_id)
+    try:
+        with transaction.atomic():
+            report = IncidentReport.objects.select_for_update().get(pk=report.pk)
+            if report.status != IncidentReport.Status.OPEN:
+                messages.info(request, "A center already accepted your report.")
+                return redirect("incidents:report_received", public_id=report.public_id)
+            if report.pings.filter(response=DispatchPing.Response.PENDING).exists():
+                messages.info(request, "Your report is still waiting for a center to answer.")
+                return redirect("incidents:report_received", public_id=report.public_id)
+            pings = route_incident(report)
+    except Exception:
+        logger.exception("Trying again failed for incident report %s", report.pk)
+        pings = []
+    if pings:
+        messages.success(request, f"Sent to {len(pings)} more cooling center{'s' if len(pings) > 1 else ''}.")
+    else:
+        messages.error(request, "Still no cooling center is available. Call Rescue 1122 or Edhi 115 now.")
+    return redirect("incidents:report_received", public_id=report.public_id)
+
+
 @never_cache
 def report_status_data(request, public_id):
     """A short code that changes whenever the reporter's status page would change (JSON)."""

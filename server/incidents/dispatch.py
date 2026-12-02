@@ -18,10 +18,15 @@ def route_incident(report):
     volunteers can see the requests page. A center running low on a supply an admin marked
     critical is pinged last, or never, depending on the admin's rule in Dispatch settings (US-2.5).
     If none are left, nothing is created and the reporter is told to call emergency services.
+    Centers already asked about this report are skipped, so "Try again" (US-4.3) only asks new ones.
     """
     rules = DispatchSettings.load()
     critical = rules.critical_keys()
-    centers = list(CoolingCenter.objects.available_for_dispatch().filter(manager__role="volunteer"))
+    centers = list(
+        CoolingCenter.objects.available_for_dispatch()
+        .filter(manager__role="volunteer")
+        .exclude(dispatch_pings__incident=report)
+    )
     for center in centers:
         center.distance_km = distance_km(report.latitude, report.longitude, center.latitude, center.longitude)
         center.critically_low = bool(critical & center.low_supply_keys())

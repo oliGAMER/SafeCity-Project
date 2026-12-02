@@ -44,13 +44,21 @@
             </ul>
             <p class="mb-0 text-body-secondary">Waiting for a center to accept. You'll see it here.</p>
         </div></div>
-    {% else %}
+    {% elif report.status == "open" %}
         <div class="alert alert-danger" role="alert">
             <div>
                 <strong>No cooling center is available right now.</strong>
                 Call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a> now.
             </div>
         </div>
+        {# Wireframe 07b: ask more centers about the same report (no second report is made). #}
+        <form method="post" action="{% url 'incidents:try_again' report.public_id %}" class="mb-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-dark">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Try again
+            </button>
+            <span class="form-text ms-2">Asks other cooling centers that have opened or have room now.</span>
+        </form>
     {% endif %}
 
     <div class="sc-panel mb-3"><div class="sc-panel-body">

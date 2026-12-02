@@ -345,3 +345,71 @@ class CallbackNumberTests(DispatchTestBase):
         response = self.client.get(reverse("admin:incidents_incidentreport_change", args=[self.report.pk]))
         self.assertContains(response, "03001234567")
         self.assertContains(response, "Callback number")
+
+
+class TryAgainTests(DispatchTestBase):
+    """Decided on #30: wireframe 07b's "Try again" asks more centers about the same report."""
+
+    def setUp(self):
+        # A report made while every center was closed, so nobody was asked.
+        CoolingCenter.objects.update(status="closed")
+        super().setUp()
+        self.assertFalse(self.report.pings.exists())
+
+    def try_again(self):
+        self.client.logout()
+        return self.client.post(reverse("incidents:try_again", args=[self.report.public_id]), follow=True)
+
+    def test_it_is_offered_when_no_center_is_available(self):
+        response = self.status_page()
+        self.assertContains(response, "No cooling center is available right now.")
+        self.assertContains(response, f'action="{reverse("incidents:try_again", args=[self.report.public_id])}"')
+        self.assertContains(response, "Try again")
+
+    def test_it_asks_centers_that_opened_since(self):
+        CoolingCenter.objects.filter(name="Gulshan").update(status="open")
+        response = self.try_again()
+        self.assertEqual([ping.center.name for ping in self.report.pings.all()], ["Gulshan"])
+        self.assertContains(response, "Sent to 1 more cooling center.")
+        self.assertContains(response, "Waiting for a center to accept.")
+        self.assertEqual(IncidentReport.objects.count(), 1)  # the same report, not a new one
+
+    def test_it_skips_centers_already_asked(self):
+        CoolingCenter.objects.filter(name__in=["Edhi Point", "Gulshan"]).update(status="open")
+        self.try_again()
+        for name in ("Edhi Point", "Gulshan"):
+            self.decline(name)
+        CoolingCenter.objects.filter(name="Korangi").update(status="open")
+        response = self.try_again()
+        self.assertContains(response, "Sent to 1 more cooling center.")
+        self.assertEqual(
+            sorted(self.report.pings.values_list("center__name", "response")),
+            [("Edhi Point", "declined"), ("Gulshan", "declined"), ("Korangi", "pending")],
+        )
+
+    def test_with_still_nothing_available_it_says_call(self):
+        response = self.try_again()
+        self.assertContains(response, "Still no cooling center is available. Call Rescue 1122 or Edhi 115 now.")
+        self.assertFalse(self.report.pings.exists())
+
+    def test_not_while_a_center_is_still_answering_or_after_one_accepted(self):
+        CoolingCenter.objects.filter(name="Edhi Point").update(status="open")
+        self.try_again()
+        CoolingCenter.objects.update(status="open")
+        self.assertNotContains(self.status_page(), "Try again")
+        self.assertContains(self.try_again(), "Your report is still waiting for a center to answer.")
+        self.accept("Edhi Point")
+        self.assertContains(self.try_again(), "A center already accepted your report.")
+        self.assertEqual(self.report.pings.count(), 1)
+
+    def test_it_must_be_posted(self):
+        url = reverse("incidents:try_again", args=[self.report.public_id])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        bad = reverse("incidents:try_again", args=["00000000-0000-0000-0000-000000000000"])
+        self.assertEqual(self.client.post(bad).status_code, 404)
+
+    def test_a_routing_error_still_shows_the_call_message(self):
+        with mock.patch("incidents.views.route_incident", side_effect=RuntimeError("boom")), \
+                self.assertLogs("incidents.views", level="ERROR"):
+            response = self.try_again()
+        self.assertContains(response, "Still no cooling center is available.")

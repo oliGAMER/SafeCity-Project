@@ -8,6 +8,7 @@ from .views import (
     report_emergency,
     report_received,
     report_status_data,
+    try_again,
 )
 
 app_name = "incidents"
@@ -20,4 +21,5 @@ urlpatterns = [
     path("requests/<int:ping_id>/decline/", decline_request, name="decline_request"),
     path("<uuid:public_id>/", report_received, name="report_received"),
     path("<uuid:public_id>/status/", report_status_data, name="report_status_data"),
+    path("<uuid:public_id>/try-again/", try_again, name="try_again"),
 ]
