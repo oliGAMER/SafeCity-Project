@@ -45,7 +45,7 @@ docs/
   design/          ERD and architecture
   testing/         test plan and test cases
   scrum-logs/      sprint planning, daily scrums, reviews and retrospectives
-.github/workflows/ CI tests (and the hourly weather job)
+.github/workflows/ CI tests and the hourly weather job
 ```
 
 ## Running locally

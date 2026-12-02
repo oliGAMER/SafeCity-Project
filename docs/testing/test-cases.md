@@ -5,13 +5,13 @@ See [test-plan.md](test-plan.md) for the approach.
 **Types:** **Auto** = automated Django test (file and test names given). **Manual** = run by hand in Chrome on desktop and in device mode (phone).
 
 **Results:**
-- **Pass (CI)**: passed in GitHub Actions on `develop` (MySQL 8): 192 tests on 18 Nov 2026 (Sprint 1), 491 tests on 2 Dec 2026 (Sprint 2).
+- **Pass (CI)**: passed in GitHub Actions on `develop` (MySQL 8): 192 tests on 18 Nov 2026 (Sprint 1), 516 tests on 2 Dec 2026 (Sprint 2, after the Urdu toggle and hourly weather were merged).
 - **Pass (date)**: run by hand on that date.
 - **Pass (local)**: run by hand in a local copy of `develop` with sample data. "Phone-size" means Chrome's phone view (375 × 812), not a real phone.
-- **Blocked**: needs the live site, which still runs Sprint 1 until the Sprint 2 release.
+- **Not run (live)**: needs the live site. Sprint 2 has been live since 2 Dec (release PRs #42 and #44); these are the next to run.
 - **✏️**: not run yet. Run it, then write Pass or Fail with the date and who ran it.
 
-Test files (all under `server/`): `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `incidents/tests.py`, `incidents/test_accept.py`, `incidents/test_resolve.py`, `incidents/test_archive.py`, `risk_zones/tests.py`, `risk_zones/test_weather.py`, `risk_zones/test_severity.py`, `risk_zones/test_alerts.py`, `risk_zones/test_history.py`.
+Test files (all under `server/`): `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `incidents/tests.py`, `incidents/test_accept.py`, `incidents/test_resolve.py`, `incidents/test_archive.py`, `incidents/test_urdu.py`, `risk_zones/tests.py`, `risk_zones/test_weather.py`, `risk_zones/test_severity.py`, `risk_zones/test_alerts.py`, `risk_zones/test_history.py`.
 
 ---
 
@@ -164,8 +164,8 @@ Changing the name, address or map pin of an approved center sends it back to an 
 | TC-3.2-03 | Failed fetch is logged and the last reading kept | Auto | `test_network_failure_raises_weather_error`, `test_garbage_response_raises_weather_error`, `test_missing_fields_raise_weather_error`, `test_unrealistic_reading_is_rejected`, `test_failure_keeps_the_last_reading`, `test_failed_refresh_is_logged_and_keeps_the_last_reading` | Old reading stays; error logged | Pass (CI) |
 | TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
 | TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
-| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed. Not re-run: the live site still runs Sprint 1 |
-| TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | To run after release |
+| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed. Not re-run on the live site yet. Since 2 Dec the weather is fetched by a GitHub job instead (TC-3.2-07), which reaches Open-Meteo from outside Render |
+| TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | **Partly** (2 Dec, live): Omar ran it by hand on `main` at 20:39; green, "Weather updated for 3 zone(s), 0 failed". The runs on its own each hour are not checked yet |
 
 ## US-3.3 Auto-update severity
 
@@ -246,7 +246,7 @@ Tests in `incidents/test_accept.py`. Also covers the follow-ups decided on #29 a
 | TC-4.3-07 | "Try again" asks more centers about the same report, skipping centers already asked | Auto | `TryAgainTests`: all tests | Offered only when no center is left to answer; no second report; "Still no cooling center is available" if none | Pass (local) |
 | TC-4.3-08 | Volunteers get a new-request banner on their other pages | Auto | `NewRequestAlertTests`: all tests | Banner on My centers and Home for volunteers only; counts only requests still waiting | Pass (local) |
 | TC-4.3-09 | Accept a request and watch the reporter's page update | Manual | Phone (guest): send a report and keep the status page open. Laptop (volunteer): Emergency requests → "Send a team to the location" | Within 15 seconds the phone shows "Help is coming" without reloading | Pass (2 Dec, local): the volunteer accepted; the reporter's page showed "Help is coming" by itself about 10 s later |
-| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Partly (2 Dec, local SQLite): only one acceptance was recorded and the other pings were marked taken, but the second center got a server error ("database is locked", which only happens on SQLite). Re-run on MySQL after the release |
+| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Partly (2 Dec, local SQLite): only one acceptance was recorded and the other pings were marked taken, but the second center got a server error ("database is locked", which only happens on SQLite). Re-run on the live MySQL database next |
 | TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Pass (2 Dec, local): the count went 2 → 4 within 10 s, without reloading |
 
 ## US-4.5 Resolve incident
@@ -283,7 +283,7 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-SPAM-03 | Logged-in users and invalid forms don't count | Auto | `test_logged_in_users_are_never_limited`, `test_invalid_forms_do_not_use_up_the_limit` | All logged-in reports saved; failed forms don't use up the limit | Pass (local) |
 | TC-SPAM-04 | A limit of 0 turns it off; the counter resets after the window | Auto | `test_a_limit_of_zero_turns_it_off`, `test_the_counter_resets_when_the_window_ends` | Unlimited reports at 0; reporting works again after the window | Pass (local) |
 | TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
-| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Blocked: the live site still runs Sprint 1; run after the release |
+| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run (live) |
 | TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
 
 ## Urdu / English toggle (report screens)
@@ -338,13 +338,13 @@ Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: R
 |---|---|---|---|
 | The red "(running low)" label on Nearby centers is below the contrast minimum (4.33:1 light, 4.36:1 dark; needs 4.5:1) | TC-THEME-05 | Slightly hard to read for people with low vision | Use the darker red already used for other warnings |
 | The volunteers' red new-request bar shows empty on the Emergency requests page, and for about a second on other pages after loading | TC-4.5-05 | An empty red bar with only a bell and "Open requests" | Its `d-flex` class overrides the `hidden` attribute; hide it when `hidden` is set |
-| Two centers pressing Accept at the same instant: the second gets a server error locally | TC-4.3-10 | Local SQLite only ("database is locked"); the right center still wins | Re-check on the live MySQL after the release |
+| Two centers pressing Accept at the same instant: the second gets a server error locally | TC-4.3-10 | Local SQLite only ("database is locked"); the right center still wins | Re-check on the live MySQL database |
 
 ## Deployment smoke tests (live site)
 
 https://safecity-yvcu.onrender.com/
 
-Run on 18 Nov for Sprint 1. To be run again after the Sprint 2 release (DEP-07 then includes the hourly weather and the emergency flow).
+Run on 18 Nov for Sprint 1. Sprint 2 reached the live site on 2 Dec (#42, #44). A quick check that evening without logging in: the theme and Urdu buttons and the report page are live, the nearby-centers data shows live status and occupancy, and a made-up report link answers "not found" rather than a server error, so the Sprint 2 tables are in the live database. The full run below, with DEP-07 now covering the hourly weather and the emergency flow, is next.
 
 | ID | Test case | Steps | Expected | Result |
 |---|---|---|---|---|

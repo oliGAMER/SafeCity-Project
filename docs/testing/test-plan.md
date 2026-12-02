@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-This plan explains how we check that each user story meets its acceptance criteria and our Definition of Done, and how the results are recorded. It covers Sprint 1 and is updated each sprint.
+This plan explains how we check that each user story meets its acceptance criteria and our Definition of Done, and how the results are recorded. It covers Sprints 1 and 2 and is updated each sprint.
 
 ## 2. Scope
 
@@ -112,10 +112,12 @@ Bugs are added as Trello cards (or as a comment on the story's card) with steps 
 
 | | |
 |---|---|
-| Automated tests | 491, all passing on `develop` (local run and GitHub Actions, 2 Dec 2026); 192 at the end of Sprint 1 |
-| CI runs, 21 Nov – 2 Dec | 40, all passing |
-| Test cases | 136 on `develop` before this update; US-3.3, 3.4 and 3.5 added (14 cases) |
+| Automated tests | 516, all passing on `develop` and `main` (GitHub Actions and a local run, 2 Dec 2026, after the Urdu toggle and hourly weather); 192 at the end of Sprint 1 |
+| CI runs, 21 Nov – 2 Dec | 48, all passing |
+| Test cases | 158, plus the 7 deployment smoke tests: 136 before this update, 14 added for US-3.3, 3.4 and 3.5, and 8 for the Urdu toggle |
 | Manual cases run on 2 Dec (local copy of `develop`) | 11 run: 9 pass, 1 partly (TC-4.3-10, SQLite only), 1 fail (TC-THEME-05, contrast); plus 3 new browser checks for US-3.3, 3.4 and 3.5, all pass |
+| Urdu toggle, manual (2 Dec) | TC-URDU-06 to 08 pass: the Urdu text checked by a fluent reader, a report sent in Urdu, and switching language keeps what's been entered |
 | Not run | TC-2.6-07 and TC-4.1-07 need a real phone that shares its location |
-| Blocked until the Sprint 2 release | TC-3.2-06, TC-3.2-07, TC-SPAM-06, TC-4.3-10 (on MySQL), and the deployment smoke tests DEP-01 to DEP-07 |
+| On the live site | TC-3.2-07 partly: the hourly weather job ran by hand on `main` (2 Dec) and updated all 3 zones |
+| Next, on the live site (Sprint 2 live since 2 Dec) | TC-3.2-06, the hourly part of TC-3.2-07, TC-SPAM-06, TC-4.3-10 on MySQL, and the deployment smoke tests DEP-01 to DEP-07 |
 | Bugs found | 3 (see "Bugs found by the Sprint 2 manual tests" in [test-cases.md](test-cases.md)) |
