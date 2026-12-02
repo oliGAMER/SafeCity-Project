@@ -19,8 +19,12 @@ class DispatchPingInline(admin.TabularInline):
 
 @admin.register(IncidentReport)
 class IncidentReportAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "victim_status", "status", "accepted_center", "risk_zone", "reporter", "created_at")
-    list_filter = ("status", "victim_status")
+    list_display = ("__str__", "victim_status", "status", "accepted_center", "outcome", "response", "risk_zone", "reporter", "created_at")
+    list_filter = ("status", "victim_status", "outcome")
+
+    @admin.display(description="Response time")
+    def response(self, obj):
+        return obj.response_time_label or "-"
     inlines = [DispatchPingInline]
 
     def has_add_permission(self, request):

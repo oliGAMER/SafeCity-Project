@@ -12,7 +12,7 @@ from core.decorators import role_required
 from .dispatch import route_incident
 from .forms import IncidentReportForm
 from .models import DispatchPing, IncidentReport, zone_for_point
-from .responses import PingNotWaiting, accept_ping, decline_ping
+from .responses import NotResolvable, PingNotWaiting, accept_ping, decline_ping, resolve_incident
 from .spam import give_back_slot, take_report_slot
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,10 @@ def emergency_requests(request):
     location (privacy NFR), and only while the request is theirs to answer or handle.
     """
     pings = active_pings_for(request.user).select_related("incident", "center")
-    return render(request, "incidents/emergency_requests.html", {"pings": pings})
+    return render(request, "incidents/emergency_requests.html", {
+        "pings": pings,
+        "outcomes": IncidentReport.Outcome.choices,
+    })
 
 
 @never_cache
@@ -169,6 +172,36 @@ def decline_request(request, ping_id):
         messages.warning(request, not_waiting_message(ping))
     else:
         messages.info(request, f"You declined report #{ping.incident_id}.")
+    return redirect("incidents:emergency_requests")
+
+
+@role_required("volunteer")
+@require_POST
+def resolve_request(request, ping_id):
+    """Mark an accepted report resolved / safe with its outcome (US-4.5).
+
+    Only the volunteer of the center that accepted it can. The report then leaves the
+    requests page; the record (outcome, times, pings) is kept.
+    """
+    ping = get_object_or_404(DispatchPing, pk=ping_id, center__manager=request.user)
+    outcome = request.POST.get("outcome")
+    if outcome not in IncidentReport.Outcome.values:
+        messages.error(request, f"Choose the outcome for report #{ping.incident_id}.")
+        return redirect("incidents:emergency_requests")
+    try:
+        incident = resolve_incident(ping, outcome)
+    except NotResolvable:
+        incident = IncidentReport.objects.get(pk=ping.incident_id)
+        if incident.status == IncidentReport.Status.RESOLVED:
+            messages.info(request, f"Report #{incident.pk} is already resolved.")
+        else:
+            messages.warning(request, f"Only the center that accepted report #{incident.pk} can resolve it.")
+    else:
+        messages.success(
+            request,
+            f"Report #{incident.pk} resolved: {incident.get_outcome_display()}. "
+            "It has left your list, and the record is kept.",
+        )
     return redirect("incidents:emergency_requests")
 
 

@@ -25,6 +25,13 @@ class IncidentReport(models.Model):
         DISPATCH = "dispatch", "Team sent to the location"
         ON_SITE = "on_site", "Received at the center"
 
+    class Outcome(models.TextChoices):
+        # Fixed categories, so outcomes can be counted and used as data later (US-4.5).
+        RECOVERED = "recovered", "Safe: recovered on site"
+        HOSPITAL = "hospital", "Taken to hospital"
+        HANDED_OVER = "handed_over", "Handed over to Rescue 1122 or Edhi"
+        NOT_FOUND = "not_found", "Person not found"
+
     # The reporter's status page uses this in its address instead of the report number,
     # so nobody can find other people's reports by guessing numbers (privacy NFR).
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -48,20 +55,31 @@ class IncidentReport(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    # Filled in by later stories: US-4.3 (accept) and US-4.5 (resolve).
+    # Filled in when a center accepts (US-4.3) and when it resolves the report (US-4.5).
     accepted_center = models.ForeignKey(
         "cooling_points.CoolingCenter", null=True, blank=True,
         on_delete=models.PROTECT, related_name="accepted_incidents",
     )
     response_type = models.CharField(max_length=10, choices=ResponseType.choices, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
-    outcome = models.CharField(max_length=200, blank=True)
+    outcome = models.CharField(max_length=200, choices=Outcome.choices, blank=True)
+    # Saved when the report is resolved. As the ERD notes define it: the accepting ping's
+    # responded_at minus created_at, i.e. how long it took a center to take the report.
+    response_time = models.DurationField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
         return f"Report #{self.pk}"
+
+    @property
+    def response_time_label(self):
+        """The response time for people to read, e.g. "18 min" ("" before the report is resolved)."""
+        if self.response_time is None:
+            return ""
+        minutes = round(self.response_time.total_seconds() / 60)
+        return "under 1 min" if minutes < 1 else f"{minutes} min"
 
 
 def zone_for_point(latitude, longitude):
