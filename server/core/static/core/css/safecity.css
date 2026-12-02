@@ -221,7 +221,7 @@ table,
 }
 
 .btn .bi {
-  margin-right: 0.35rem;
+  margin-inline-end: 0.35rem;
 }
 
 .form-label {
@@ -268,7 +268,7 @@ table,
   gap: 0.6rem;
   min-height: 44px;
   margin: 0;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .sc-choice .form-check-input {
@@ -287,7 +287,7 @@ table,
 
 .form-text ul {
   margin: 0.25rem 0 0;
-  padding-left: 1.1rem;
+  padding-inline-start: 1.1rem;
 }
 
 .invalid-feedback {
@@ -348,6 +348,9 @@ table,
 
 .sc-topbar-start {
   justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .sc-topbar-end {
@@ -505,7 +508,7 @@ a.sc-user:hover .sc-avatar {
   background: none;
   color: var(--sc-ink-2);
   font-weight: 500;
-  text-align: left;
+  text-align: start;
 }
 
 .sc-nav .nav-link .bi {
@@ -534,18 +537,19 @@ a.sc-user:hover .sc-avatar {
 
 @media (min-width: 992px) {
   .sc-topbar {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto auto 1fr;
     padding: 0 1.5rem;
   }
 
-  .sc-topbar-start {
+  /* The sidebar is always shown here, so the menu button isn't needed; the dark-mode button stays. */
+  .sc-menu-btn {
     display: none;
   }
 
   .sc-sidebar {
     width: var(--sc-sidebar-w);
     background: var(--sc-sunken);
-    border-right: 1px solid var(--sc-line);
+    border-inline-end: 1px solid var(--sc-line);
   }
 
   .sc-sidebar .offcanvas-lg {
@@ -775,7 +779,7 @@ a.sc-user:hover .sc-avatar {
 }
 
 .sc-action > .bi:last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--sc-muted);
 }
 
@@ -813,7 +817,7 @@ a.sc-user:hover .sc-avatar {
 }
 
 .sc-form-actions .sc-push {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 /* ---------- Login and register ---------- */
@@ -993,3 +997,46 @@ a.sc-user:hover .sc-avatar {
 .sc-live .btn { min-width: 2.75rem; min-height: 2.75rem; }
 .sc-occupancy { display: inline-flex; align-items: center; gap: .5rem; }
 .sc-occupancy .sc-num { white-space: nowrap; }
+
+/* ---------- Urdu report screens (Urdu / English toggle) ---------- */
+/* Nastaliq covers only Arabic-script letters, so English words and numbers use the site's font. */
+:root[lang="ur"] body {
+  font-family: "Noto Nastaliq Urdu", var(--bs-font-sans-serif);
+  line-height: 1.9; /* Nastaliq is tall: give lines room */
+}
+/* Letter spacing breaks joined Urdu letters. */
+:root[lang="ur"] * {
+  letter-spacing: normal;
+}
+:root[lang="ur"] h1,
+:root[lang="ur"] h2,
+:root[lang="ur"] .btn,
+:root[lang="ur"] .form-label,
+:root[lang="ur"] .form-control,
+:root[lang="ur"] legend {
+  line-height: 1.6;
+}
+/* Small Nastaliq is hard to read. */
+:root[lang="ur"] .form-text,
+:root[lang="ur"] .small,
+:root[lang="ur"] small {
+  font-size: 0.95rem;
+}
+/* The map and phone numbers stay left to right; the phone box lines up with the Urdu text. */
+:root[dir="rtl"] .sc-map,
+:root[dir="rtl"] input[type="tel"] {
+  direction: ltr;
+}
+:root[dir="rtl"] input[type="tel"] {
+  text-align: right;
+}
+/* "Report in Urdu" button in the emergency box (English pages). */
+.sc-urdu-report {
+  font-family: "Noto Nastaliq Urdu", var(--bs-font-sans-serif);
+  line-height: 1.6;
+}
+/* Language button in the top bar (report screens only), the same size as "Log in". */
+.sc-lang-switch {
+  display: inline-flex;
+  align-items: center;
+}

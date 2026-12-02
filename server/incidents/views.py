@@ -15,18 +15,35 @@ from .forms import IncidentReportForm
 from .models import DispatchPing, IncidentReport, zone_for_point
 from .responses import NotResolvable, PingNotWaiting, accept_ping, decline_ping, resolve_incident
 from .spam import give_back_slot, take_report_slot
+from . import translations
 
 logger = logging.getLogger(__name__)
 
 
+def _in_language(request, template_name, context, status=200):
+    """Render a report screen in English or Urdu (Trello: Urdu / English toggle).
+
+    The language comes from "?lang=" or the sc-lang cookie. Choosing one with "?lang="
+    sets the cookie, so it carries over to the next page (e.g. after Send report).
+    """
+    lang = translations.language(request)
+    lang_text = translations.texts(lang)
+    context = {**context, "page_lang": lang, "page_dir": lang_text["dir"], "lang_text": lang_text}
+    response = render(request, template_name, context, status=status)
+    if request.GET.get("lang") in translations.LANGUAGES:
+        translations.remember(response, lang)
+    return response
+
+
 def report_emergency(request):
     """Report a heat emergency (US-4.1). No account needed, so bystanders can report too."""
+    lang = translations.language(request)
     if request.method == "POST":
         anonymous = not request.user.is_authenticated
         # Spam protection: count first, so a burst of reports can't all slip past the check.
         if anonymous and not take_report_slot(request):
-            return render(request, "incidents/report_limited.html", status=429)
-        form = IncidentReportForm(request.POST)
+            return _in_language(request, "incidents/report_limited.html", {}, status=429)
+        form = IncidentReportForm(request.POST, lang=lang)
         if form.is_valid():
             report = form.save(commit=False)
             if request.user.is_authenticated:
@@ -44,8 +61,8 @@ def report_emergency(request):
         if anonymous:
             give_back_slot(request)  # Mistakes on the form don't use up the limit.
     else:
-        form = IncidentReportForm()
-    return render(request, "incidents/report.html", {"form": form})
+        form = IncidentReportForm(lang=lang)
+    return _in_language(request, "incidents/report.html", {"form": form})
 
 
 def report_received(request, public_id):
@@ -58,7 +75,7 @@ def report_received(request, public_id):
     """
     report = get_object_or_404(IncidentReport.objects.select_related("accepted_center"), public_id=public_id)
     pings = list(report.pings.select_related("center"))
-    return render(request, "incidents/report_received.html", {
+    return _in_language(request, "incidents/report_received.html", {
         "report": report,
         "pings": pings,
         "waiting": any(ping.response == DispatchPing.Response.PENDING for ping in pings),
@@ -75,26 +92,30 @@ def try_again(request, public_id):
     asks each center only once.
     """
     report = get_object_or_404(IncidentReport, public_id=public_id)
+    say = translations.texts(translations.language(request))
     try:
         with transaction.atomic():
             report = IncidentReport.objects.select_for_update().get(pk=report.pk)
             if report.status == IncidentReport.Status.ACCEPTED:
-                messages.info(request, "A center already accepted your report.")
+                messages.info(request, say["msg_already_accepted"])
                 return redirect("incidents:report_received", public_id=report.public_id)
             if report.status != IncidentReport.Status.OPEN:
-                messages.info(request, "This report is closed.")
+                messages.info(request, say["msg_closed"])
                 return redirect("incidents:report_received", public_id=report.public_id)
             if report.pings.filter(response=DispatchPing.Response.PENDING).exists():
-                messages.info(request, "Your report is still waiting for a center to answer.")
+                messages.info(request, say["msg_still_waiting"])
                 return redirect("incidents:report_received", public_id=report.public_id)
             pings = route_incident(report)
     except Exception:
         logger.exception("Trying again failed for incident report %s", report.pk)
         pings = []
     if pings:
-        messages.success(request, f"Sent to {len(pings)} more cooling center{'s' if len(pings) > 1 else ''}.")
+        if len(pings) == 1:
+            messages.success(request, say["msg_sent_one_more"])
+        else:
+            messages.success(request, say["msg_sent_more"].format(count=len(pings)))
     else:
-        messages.error(request, "Still no cooling center is available. Call Rescue 1122 or Edhi 115 now.")
+        messages.error(request, say["msg_still_none"])
     return redirect("incidents:report_received", public_id=report.public_id)
 
 

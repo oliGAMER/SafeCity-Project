@@ -1,0 +1,8 @@
+{% comment %}
+Urdu / English toggle (report screens only), in the top bar next to the dark-mode button.
+It shows the other language, written in that language.
+{% endcomment %}
+<a class="btn btn-sm btn-outline-dark sc-lang-switch" href="?lang={{ lang_text.switch_lang }}"
+   lang="{{ lang_text.switch_lang }}" hreflang="{{ lang_text.switch_lang }}">
+    <i class="bi bi-translate" aria-hidden="true"></i><span>{{ lang_text.switch_to }}</span>
+</a>
