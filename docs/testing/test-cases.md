@@ -224,6 +224,17 @@ Tests in `incidents/test_resolve.py`.
 | TC-4.5-04 | Outcomes and severity logs are kept as data | Auto | `KeptAsDataTests`: all tests | Outcome stored as a fixed category; the report keeps its zone; severity log can't be deleted | Pass (local) |
 | TC-4.5-05 | Resolve from a phone | Manual | Volunteer accepts a request, then chooses an outcome and taps "Mark resolved / safe" | Request leaves the list; the reporter's page shows "Resolved" | Not run yet |
 
+## US-4.8 Archive incident
+
+Tests in `incidents/test_archive.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.8-01 | Admins archive a resolved or mistaken report after a confirmation prompt | Auto | `ArchiveWithAPromptTests`: all tests | Prompt shown (extra warning if still open or accepted); status Archived; nobody can accept or resolve it afterwards | Pass (local) |
+| TC-4.8-02 | Archived reports are hidden from the lists and kept on record | Auto | `ArchivedIsHiddenButKeptTests`: all tests | Not in the default Incidents list (shown under "Archived"), the requests pages or the new-request alert; row and pings kept; can't be deleted; reporter's page says it's closed | Pass (local) |
+| TC-4.8-03 | Only admins can archive | Auto | `OnlyAdminsTests`: all tests | 403 for workers and volunteers; guests log in; POST only; no Incidents link for other roles | Pass (local) |
+| TC-4.8-04 | Archive from the Incidents page | Manual | Admin → Incidents → Archive on a resolved report → OK | Report leaves the list and appears under "Archived" | Not run yet |
+
 ## Spam limit for anonymous reports
 
 Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default 20 reports per 10 minutes).
