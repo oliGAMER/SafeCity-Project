@@ -21,6 +21,7 @@
         {% nav_link "incidents:incident_list" "Incidents" "exclamation-octagon" %}
         {% nav_link "risk_zones:zone_list" "Risk zones" "map" "risk_zones:create_zone" "risk_zones:edit_zone" %}
         {% nav_link "risk_zones:response_rates" "Check-in rates" "clipboard-data" %}
+        {% nav_link "risk_zones:severity_history" "Severity history" "graph-up" "risk_zones:severity_history_export" %}
         {% if user.is_staff %}
             {% nav_link "admin:index" "Django admin" "sliders" %}
         {% endif %}

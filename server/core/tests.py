@@ -134,6 +134,13 @@ class HeatAlertHomeTests(TestCase):
     def test_guest_gets_no_banner_area(self):
         self.assertNotContains(self.client.get(reverse("home")), 'id="heat-alert"')
 
+    def test_admin_home_links_to_severity_history(self):
+        admin_user = User.objects.create_user(
+            username="history_home_admin", password="test-only-password", role="admin"
+        )
+        self.client.force_login(admin_user)
+        self.assertContains(self.client.get(reverse("home")), f'href="{reverse("risk_zones:severity_history")}"')
+
     def test_admin_home_links_to_check_in_rates(self):
         admin_user = User.objects.create_user(
             username="rates_home_admin", password="test-only-password", role="admin"
