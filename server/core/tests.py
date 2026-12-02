@@ -1,5 +1,8 @@
 import re
 from decimal import Decimal
+from pathlib import Path
+
+from django.conf import settings
 
 from django.contrib.staticfiles import finders
 
@@ -297,3 +300,23 @@ class DistanceTests(SimpleTestCase):
     def test_accepts_decimal_values_from_the_database(self):
         km = distance_km(Decimal("24.860700"), Decimal("67.001100"), 24.9180, 67.0971)
         self.assertAlmostEqual(km, 11.7, places=0)
+
+
+class ConfirmDialogTests(TestCase):
+    """The shared "Are you sure?" dialog (core/partials/confirm_dialog.html)."""
+
+    def test_dialog_is_labelled_and_cancel_comes_first(self):
+        volunteer = User.objects.create_user(username="confirm_vol", password="test-only-password", role="volunteer")
+        self.client.force_login(volunteer)
+        page = self.client.get(reverse("cooling_points:my_cooling_centers")).content.decode()
+        dialog = page[page.index('id="sc-confirm"'):]
+        self.assertIn('aria-labelledby="sc-confirm-title"', dialog)
+        self.assertIn('aria-describedby="sc-confirm-body"', dialog)
+        self.assertLess(dialog.index("data-confirm-cancel"), dialog.index("data-confirm-ok"))
+        self.assertIn("core/js/confirm.js", page)
+
+    def test_no_browser_confirm_popups_are_left(self):
+        # Every confirmation goes through the SafeCity dialog, not window.confirm().
+        for template in Path(settings.BASE_DIR).rglob("templates/**/*.html"):
+            with self.subTest(template=template.name):
+                self.assertNotIn("confirm(", template.read_text(encoding="utf-8"))

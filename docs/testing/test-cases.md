@@ -249,6 +249,18 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run yet |
 | TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
 
+## Confirm before critical actions
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-CONF-01 | One shared dialog: labelled for screen readers, Cancel before the confirm button; no browser `confirm()` pop-ups left | Auto | `ConfirmDialogTests` (core): `test_dialog_is_labelled_and_cancel_comes_first`, `test_no_browser_confirm_popups_are_left` | As described | Pass (local, 274 tests) |
+| TC-CONF-02 | Centers: Archive (My centers and Edit), Closed (not Open or Full), Save changes with the re-approval warning | Auto | `CenterConfirmationTests`: `test_archive_asks_first_on_my_centers_and_the_edit_page`, `test_closing_asks_but_open_and_full_do_not`, `test_a_closed_center_is_not_asked_again`, `test_save_warns_when_an_approved_center_goes_back_for_approval`, `test_saved_values_stay_the_saved_ones_after_a_failed_save`, `test_save_message_for_pending_and_rejected_centers`, `test_quotes_and_tags_in_names_are_safe` | Right title, message and button for each; warning compares with the saved name, address and pin | Pass (local) |
+| TC-CONF-03 | Admin queue: Approve and Reject ask first; Reject needs a reason | Auto | `test_approve_and_reject_ask_first_and_reject_needs_a_reason` | Both ask; Reject is red and points to the reason box | Pass (local) |
+| TC-CONF-04 | Zones: Archive (list and Edit) and Save ask first; Create doesn't | Auto | `ZoneConfirmationTests` (3 tests) | As described | Pass (local) |
+| TC-CONF-05 | Use each dialog in the browser | Manual | Archive, Closed, Save (after moving the pin, and again after a failed save), Approve, Reject (empty and with a reason), Archive zone; press Cancel or Esc once, then confirm | Cancel and Esc change nothing; confirming does the action; Reject without a reason points to the reason box; the re-approval warning shows after moving the pin | Pass (1 Dec, local preview) |
+| TC-CONF-06 | The dialog on a phone, with only a keyboard, and in dark mode | Manual | On a phone browser; then Tab / Enter / Esc on a laptop; then in dark mode (after the light/dark PR is merged) | Easy to tap; Enter on the opened dialog cancels; readable in both themes | ✏️ |
+| TC-CONF-07 | Emergency requests: Decline, and Incidents: Archive report use the same dialog | Auto | `test_decline_asks_first` (incidents/test_accept.py), `test_the_incident_list_offers_archive_with_a_prompt` (incidents/test_archive.py) | Title, message and red button; an open or accepted report warns to archive only by mistake | Pass (local) |
+
 ## Layout and navigation
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |

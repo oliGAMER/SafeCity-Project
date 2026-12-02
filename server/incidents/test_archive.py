@@ -2,6 +2,8 @@
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from core.test_utils import confirm_button
+
 from .models import DispatchPing, IncidentReport
 from .test_accept import REQUESTS_DATA_URL, DispatchTestBase
 
@@ -38,9 +40,10 @@ class ArchiveWithAPromptTests(ArchiveTestBase):
         response = self.incident_list()
         self.assertContains(response, f"#{self.report.pk}")
         self.assertContains(response, f'action="{reverse("incidents:archive_incident", args=[self.report.pk])}"')
-        self.assertContains(response, f"return confirm('Archive report #{self.report.pk}?")
+        button = confirm_button(response, f"Archive report #{self.report.pk}?")
+        self.assertIn("data-confirm-danger", button)
         # Still open: the prompt warns to only archive it if it was a mistake.
-        self.assertContains(response, "It is still open, so only archive it if it was a mistake.")
+        self.assertIn("It is still open, so only archive it if it was a mistake.", button["data-confirm-body"])
 
     def test_a_resolved_report_can_be_archived(self):
         self.resolve_report()

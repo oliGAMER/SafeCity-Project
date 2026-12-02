@@ -82,7 +82,12 @@
                                 {% for value, label in center.STATUS_CHOICES %}
                                     <button type="submit" name="status" value="{{ value }}"
                                             class="btn {% if center.status == value %}btn-dark{% else %}btn-outline-dark{% endif %}"
-                                            {% if center.status == value %}aria-pressed="true"{% endif %}>{{ label }}</button>
+                                            {% if center.status == value %}aria-pressed="true"{% endif %}
+                                            {% if value == "closed" and center.status != "closed" %}
+                                            data-confirm="Close {{ center.name }}?"
+                                            data-confirm-body="Workers will see it as Closed, and it won't get emergency requests until you open it again."
+                                            data-confirm-ok="Close center"
+                                            {% endif %}>{{ label }}</button>
                                 {% endfor %}
                             </form>
                             {% else %}
@@ -98,10 +103,12 @@
                                 <a class="btn btn-sm btn-outline-dark" href="{% url 'cooling_points:edit_cooling_center' center.id %}">
                                     Edit<span class="visually-hidden"> {{ center.name }}</span>
                                 </a>
-                                <form method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}"
-                                      onsubmit="return confirm('Archive {{ center.name|escapejs }}? Workers will no longer see it.');">
+                                <form method="post" action="{% url 'cooling_points:archive_cooling_center' center.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Archive {{ center.name }}?"
+                                        data-confirm-body="Workers will no longer see it, and it won't get emergency requests. The record is kept."
+                                        data-confirm-ok="Archive center" data-confirm-danger>
                                         Archive<span class="visually-hidden"> {{ center.name }}</span>
                                     </button>
                                 </form>
@@ -121,4 +128,8 @@
         </div>
     {% endif %}
     </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

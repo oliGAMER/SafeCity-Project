@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from core.test_utils import confirm_button, confirm_buttons
+
 from .geo import find_overlaps, zones_overlap
 from .models import RiskZone
 
@@ -260,3 +262,26 @@ class AdminCannotDeleteZonesTests(TestCase):
         response = self.client.get(reverse("admin:risk_zones_riskzone_changelist"))
 
         self.assertNotContains(response, "delete_selected")
+
+
+class ZoneConfirmationTests(RiskZoneTestBase):
+    """Archiving or editing a zone asks "Are you sure?" first; creating one doesn't."""
+
+    def test_archive_asks_first_on_the_list_and_the_edit_page(self):
+        self.client.force_login(self.admin_user)
+        for url in (reverse("risk_zones:zone_list"), reverse("risk_zones:edit_zone", args=[self.zone.id])):
+            with self.subTest(url=url):
+                button = confirm_button(self.client.get(url), "Archive Lyari?")
+                self.assertIn("won't get weather updates", button["data-confirm-body"])
+                self.assertIn("data-confirm-danger", button)
+
+    def test_saving_an_existing_zone_asks_first(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("risk_zones:edit_zone", args=[self.zone.id]))
+        self.assertEqual(confirm_button(response, "Save changes to Lyari?")["data-confirm-ok"], "Save changes")
+
+    def test_creating_a_zone_does_not_ask(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("risk_zones:create_zone"))
+        self.assertEqual(confirm_buttons(response), [])
+        self.assertNotContains(response, 'id="sc-confirm"')
