@@ -1,11 +1,16 @@
 <section class="sc-emergency" aria-labelledby="emergency-title">
-    <h2 id="emergency-title"><i class="bi bi-telephone-fill me-2" aria-hidden="true"></i>In an emergency</h2>
-    <p>If someone collapses or stops making sense in the heat, call for help first. Move them to shade and loosen their clothing while you wait.</p>
-    <div class="d-grid gap-2 d-sm-flex">
-        {% if not hide_report %}
+    <h2 id="emergency-title"><i class="bi bi-telephone-fill me-2" aria-hidden="true"></i>{{ lang_text.emergency_title|default:"In an emergency" }}</h2>
+    <p>{{ lang_text.emergency_text|default:"If someone collapses or stops making sense in the heat, call for help first. Move them to shade and loosen their clothing while you wait." }}</p>
+    {% if not hide_report %}
+    <div class="d-grid gap-2 d-sm-flex mb-2">
         <a class="btn btn-emergency btn-lg" href="{% url 'incidents:report_emergency' %}">Report an emergency</a>
-        {% endif %}
-        <a class="btn btn-emergency btn-lg" href="tel:1122">Call Rescue 1122</a>
-        <a class="btn btn-outline-dark btn-lg" href="tel:115">Call Edhi 115</a>
+        {# Report in Urdu: opens the report form in Urdu (Urdu / English toggle). #}
+        <a class="btn btn-outline-danger btn-lg sc-urdu-report" href="{% url 'incidents:report_emergency' %}?lang=ur"
+           lang="ur" dir="rtl" hreflang="ur">اردو میں اطلاع دیں</a>
+    </div>
+    {% endif %}
+    <div class="d-grid gap-2 d-sm-flex">
+        <a class="btn btn-emergency btn-lg" href="tel:1122">{{ lang_text.call_rescue|default:"Call Rescue 1122" }}</a>
+        <a class="btn btn-outline-dark btn-lg" href="tel:115">{{ lang_text.call_edhi|default:"Call Edhi 115" }}</a>
     </div>
 </section>

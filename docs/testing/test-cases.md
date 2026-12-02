@@ -163,7 +163,7 @@ Changing the name, address or map pin of an approved center sends it back to an 
 | TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
 | TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
 | TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed |
-| TC-3.2-07 | Runs every hour on the live site | Manual | Not built yet (Trello item 4) | — | Not built |
+| TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | To run after release |
 
 ## US-4.1 Report an emergency
 
@@ -248,6 +248,21 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
 | TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run yet |
 | TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
+
+## Urdu / English toggle (report screens)
+
+Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: Report an emergency, the reporter's status page and the "too many reports" page.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-URDU-01 | Every English line has an Urdu line with the same placeholders; every choice has an Urdu label | Auto | `TranslationFileTests`: both tests | No missing keys; `{center}`, `{rescue}` and the like kept in every Urdu sentence | Pass (local) |
+| TC-URDU-02 | English by default; the top-bar "اردو" button switches to Urdu, right to left, with the Nastaliq font; "English" switches back; an unknown language falls back to English; other pages stay English; the home page's "اردو میں اطلاع دیں" button opens the Urdu form (not shown on the status page) | Auto | `LanguageChoiceTests`: all tests | As described; the choice is kept in the `sc-lang` cookie | Pass (local) |
+| TC-URDU-03 | Urdu carries over after Send report; the status page, "help is coming" and "Try again" are in Urdu; center names are escaped; call links still work | Auto | `test_urdu_carries_over_to_the_status_page_after_send`, `UrduStatusPageTests`: all tests | As described; the person's status is stored the same as in English | Pass (local) |
+| TC-URDU-04 | Form labels, choices, "(optional)", map messages and every error message in Urdu; English errors unchanged | Auto | `UrduReportFormTests`: all tests | As described | Pass (local) |
+| TC-URDU-05 | "Too many reports" page in Urdu, with the call buttons | Auto | `UrduLimitPageTests` | HTTP 429, Urdu text, call buttons and log-in link | Pass (local) |
+| TC-URDU-06 | A fluent Urdu reader checks every line | Manual | Read `incidents/translations.py` (or the review sheet), especially the medical and safety lines | Natural, correct Urdu; nothing misleading | Pass (2 Dec, checked by Ahmad) |
+| TC-URDU-07 | Report in Urdu on a phone | Manual | Phone browser: Report an emergency → اردو → place the pin → choose a status → Send; watch the status page; switch back to English | Readable Nastaliq, right-to-left layout, the map and phone numbers left to right, nothing cut off | Pass (2 Dec, checked by Ahmad) |
+| TC-URDU-08 | Switching language keeps what's been entered | Manual | Report an emergency: place the pin, choose a status, type a note, then press اردو (and back to English) | The pin, status and note are still there after each switch; nothing is added to the address bar | Pass (2 Dec, local preview: English → Urdu → English) |
 
 ## Confirm before critical actions
 

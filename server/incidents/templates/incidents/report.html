@@ -1,52 +1,56 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static report_text %}
 
-{% block title %}Report an emergency{% endblock %}
+{% block title %}{% say "report_title" %}{% endblock %}
 {# Wireframe 06. At most 3 taps after opening: the pin, the person's status, Send (US-4.1). #}
 {% block extra_head %}{% include "core/partials/leaflet_css.html" %}{% endblock %}
+{% block topbar_tools %}{% include "incidents/partials/language_switch.html" %}{% endblock %}
 
 {% block content %}
 <div class="sc-page-narrow">
-    <div class="sc-page-header"><div><h1>Report an emergency</h1></div></div>
+    <div class="sc-page-header"><div><h1>{% say "report_title" %}</h1></div></div>
 
     <div class="alert alert-warning" role="note">
         <div>
-            <strong>SafeCity supplements, and does not replace, local emergency services.</strong>
-            If the person's life is in danger, also call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a>.
+            <strong>{% say "disclaimer" %}</strong>
+            {% say "report_also_call" %}
         </div>
     </div>
 
-    <form method="post" novalidate data-report-form>
+    <form method="post" novalidate data-report-form data-sending="{% say_attr "js_sending" %}">
         {% csrf_token %}
         {% include "core/partials/form_errors.html" %}
         {{ form.latitude }}{{ form.longitude }}
 
         <fieldset class="mb-3 sc-fieldset">
-            <legend class="form-label">Where is the person?</legend>
+            <legend class="form-label">{% say "where" %}</legend>
             {% comment %} Hidden until report_map.js shows it. {% endcomment %}
             <div id="report-map-wrap" hidden>
-                <div id="report-map" class="sc-map" aria-label="Map of Karachi. Tap to mark where the person is."
+                <div id="report-map" class="sc-map" aria-label="{% say_attr "map_label" %}"
                      data-lat-input="{{ form.latitude.auto_id }}" data-lng-input="{{ form.longitude.auto_id }}"
                      data-south="{{ form.karachi_bounds.south|stringformat:'s' }}" data-north="{{ form.karachi_bounds.north|stringformat:'s' }}"
-                     data-west="{{ form.karachi_bounds.west|stringformat:'s' }}" data-east="{{ form.karachi_bounds.east|stringformat:'s' }}"></div>
+                     data-west="{{ form.karachi_bounds.west|stringformat:'s' }}" data-east="{{ form.karachi_bounds.east|stringformat:'s' }}"
+                     data-msg-outside="{% say_attr "js_outside" %}" data-msg-pin-title="{% say_attr "js_pin_title" %}"
+                     data-msg-pin-placed="{% say_attr "js_pin_placed" %}" data-msg-locating="{% say_attr "js_locating" %}"
+                     data-msg-no-location="{% say_attr "js_no_location" %}"></div>
                 <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
                     <button type="button" class="btn btn-outline-dark" id="use-my-location">
-                        <i class="bi bi-crosshair" aria-hidden="true"></i>Use my location
+                        <i class="bi bi-crosshair" aria-hidden="true"></i>{% say "use_location" %}
                     </button>
-                    <span class="form-text m-0" id="pin-message" role="status">Tap the map where the person is.</span>
+                    <span class="form-text m-0" id="pin-message" role="status">{% say "pin_hint" %}</span>
                 </div>
             </div>
             {% comment %} Shown until report_map.js hides it, so it stays if the map can't load (or JavaScript is off). {% endcomment %}
             <p class="mb-0" id="report-map-fallback">
-                <strong>Map loading…</strong> If it doesn't appear, call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a> now.
+                <strong>{% say "map_loading" %}</strong> {% say "map_fallback" %}
             </p>
         </fieldset>
 
-        {% include "core/partials/field.html" with field=form.victim_status %}
-        {% include "core/partials/field.html" with field=form.note %}
-        {% include "core/partials/field.html" with field=form.reporter_contact %}
+        {% include "core/partials/field.html" with field=form.victim_status optional_text=lang_text.optional %}
+        {% include "core/partials/field.html" with field=form.note optional_text=lang_text.optional %}
+        {% include "core/partials/field.html" with field=form.reporter_contact optional_text=lang_text.optional %}
 
-        <button type="submit" class="btn btn-emergency btn-lg w-100">Send report</button>
+        <button type="submit" class="btn btn-emergency btn-lg w-100">{% say "send" %}</button>
     </form>
 </div>
 {% endblock %}
