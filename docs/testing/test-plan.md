@@ -117,7 +117,7 @@ Bugs are added as Trello cards (or as a comment on the story's card) with steps 
 | Test cases | 158, plus the 7 deployment smoke tests: 136 before this update, 14 added for US-3.3, 3.4 and 3.5, and 8 for the Urdu toggle |
 | Manual cases run on 2 Dec (local copy of `develop`) | 11 run: 9 pass, 1 partly (TC-4.3-10, SQLite only), 1 fail (TC-THEME-05, contrast); plus 3 new browser checks for US-3.3, 3.4 and 3.5, all pass |
 | Urdu toggle, manual (2 Dec) | TC-URDU-06 to 08 pass: the Urdu text checked by a fluent reader, a report sent in Urdu, and switching language keeps what's been entered |
-| Not run | TC-2.6-07 and TC-4.1-07 need a real phone that shares its location |
 | On the live site | TC-3.2-07 partly: the hourly weather job ran by hand on `main` (2 Dec) and updated all 3 zones |
-| Next, on the live site (Sprint 2 live since 2 Dec) | TC-3.2-06, the hourly part of TC-3.2-07, TC-SPAM-06, TC-4.3-10 on MySQL, and the deployment smoke tests DEP-01 to DEP-07 |
+| Live site and phone (2 Dec, Omar and Junaid) | All pass: DEP-01 to DEP-07, TC-3.2-06, TC-SPAM-06, TC-4.3-10 on MySQL, and TC-2.6-07 and TC-4.1-07 on a real phone |
+| Still open | The hourly part of TC-3.2-07, and TC-THEME-05 (contrast fix in progress) |
 | Bugs found | 3 (see "Bugs found by the Sprint 2 manual tests" in [test-cases.md](test-cases.md)) |
