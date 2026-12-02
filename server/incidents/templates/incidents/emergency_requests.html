@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Emergency requests{% endblock %}
-{# Wireframes 08 and 10. Requests for the volunteer's own centers (US-4.2), accepted or declined here (US-4.3). #}
+{# Wireframes 08 and 10. Requests for the volunteer's own centers (US-4.2), accepted or declined (US-4.3) and resolved (US-4.5) here. #}
 
 {% block content %}
     <div class="sc-page-header">
@@ -75,10 +75,24 @@
                             </button>
                         </form>
                     {% elif ping.response == "accepted" %}
-                        <p class="mt-3 mb-0">
+                        <p class="mt-3 mb-2">
                             <strong>You accepted:</strong> {{ incident.get_response_type_display }}.
                             The reporter can see that help is coming.
                         </p>
+                        {# US-4.5: close it with the outcome once the person is safe or handed over. #}
+                        <form method="post" action="{% url 'incidents:resolve_request' ping.id %}">
+                            {% csrf_token %}
+                            <label class="form-label fw-semibold" for="outcome-{{ ping.id }}">Outcome</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <select class="form-select w-auto" name="outcome" id="outcome-{{ ping.id }}" required>
+                                    <option value="">Choose the outcome</option>
+                                    {% for value, label in outcomes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-primary">
+                                    Mark resolved / safe<span class="visually-hidden"> report #{{ incident.pk }}</span>
+                                </button>
+                            </div>
+                        </form>
                     {% elif ping.response == "expired" %}
                         <p class="mt-2 mb-0 text-body-secondary">Another center accepted this request. Nothing to do.</p>
                     {% else %}

@@ -1,4 +1,5 @@
-"""How a cooling center answers a ping (US-4.3): accept it with a response type, or decline it."""
+"""How a cooling center answers a ping (US-4.3): accept it with a response type, or decline it.
+Then the accepting center resolves the report with its outcome (US-4.5)."""
 from django.db import transaction
 from django.utils import timezone
 
@@ -7,6 +8,10 @@ from .models import DispatchPing, IncidentReport
 
 class PingNotWaiting(Exception):
     """The ping can't be answered any more: another center took the report, or it was already answered."""
+
+
+class NotResolvable(Exception):
+    """Only the center that accepted a report can resolve it, and only once."""
 
 
 def _lock_for_answer(ping):
@@ -54,3 +59,27 @@ def decline_ping(ping):
         ping.responded_at = timezone.now()
         ping.save(update_fields=["response", "responded_at"])
     return ping
+
+
+def resolve_incident(ping, outcome):
+    """Close the report with its outcome (US-4.5). Only the accepting center's ping can do this.
+
+    Records when it was resolved, the outcome, and the response time: the accepting
+    ping's responded_at minus the report's created_at (as the ERD notes define it).
+    Raises NotResolvable if the report isn't this center's, or is already resolved.
+    """
+    with transaction.atomic():
+        incident = IncidentReport.objects.select_for_update().get(pk=ping.incident_id)
+        ping = DispatchPing.objects.get(pk=ping.pk)
+        if (
+            incident.status != IncidentReport.Status.ACCEPTED
+            or incident.accepted_center_id != ping.center_id
+            or ping.response != DispatchPing.Response.ACCEPTED
+        ):
+            raise NotResolvable
+        incident.status = IncidentReport.Status.RESOLVED
+        incident.resolved_at = timezone.now()
+        incident.outcome = outcome
+        incident.response_time = ping.responded_at - incident.created_at
+        incident.save(update_fields=["status", "resolved_at", "outcome", "response_time"])
+    return incident
