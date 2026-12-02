@@ -1,32 +1,48 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block title %}Report #{{ report.pk }} received{% endblock %}
+{# Wireframes 07 and 07b. Progress updates by itself: report_status.js checks every 10 seconds (US-4.3). #}
 
 {% block content %}
-<div class="sc-page-narrow">
+<div class="sc-page-narrow" id="report-status"
+     data-status-url="{% url 'incidents:report_status_data' report.public_id %}" data-state="{{ state }}">
     <div class="sc-page-header">
         <div>
             <h1>Report #{{ report.pk }} received</h1>
-            <p>Sent {{ report.created_at|date:"j M Y, g:i a" }}</p>
+            <p>Sent {{ report.created_at|date:"j M Y, g:i a" }} · this page updates every 10 seconds</p>
         </div>
     </div>
 
-    <div class="sc-panel mb-3"><div class="sc-panel-body">
-        <dl class="row mb-0">
-            <dt class="col-5">Report number</dt><dd class="col-7"><strong>#{{ report.pk }}</strong></dd>
-            <dt class="col-5">The person</dt><dd class="col-7">{{ report.get_victim_status_display }}</dd>
-            {% if report.note %}<dt class="col-5">Note</dt><dd class="col-7">{{ report.note }}</dd>{% endif %}
-        </dl>
-    </div></div>
+    <p class="alert alert-warning" id="status-connection" role="status" hidden>
+        Can't reach SafeCity. Retrying every 10 seconds; keep this page open.
+    </p>
 
-    {% if pings %}
+    {% if report.status == "accepted" %}
+        {% with center=report.accepted_center %}
+        <div class="alert alert-success" role="status">
+            <div>
+                <strong>Help is coming: {{ center.name }} accepted your report.</strong>
+                {% if report.response_type == "dispatch" %}
+                    A team from {{ center.name }} is on the way to the location.
+                {% else %}
+                    {{ center.name }} will receive the person. If you can do it safely, take them there:
+                    {{ center.address }}.
+                    <a class="alert-link" target="_blank" rel="noopener"
+                       href="https://www.google.com/maps/dir/?api=1&amp;destination={{ center.latitude|stringformat:'s' }},{{ center.longitude|stringformat:'s' }}">Get directions</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endwith %}
+    {% elif waiting %}
         <div class="sc-panel mb-3"><div class="sc-panel-body">
             <h2 class="sc-section-title mt-0">Sent to the {{ pings|length }} nearest cooling center{{ pings|length|pluralize }}</h2>
-            <ul class="list-unstyled mb-0">
+            <ul class="list-unstyled mb-2">
                 {% for ping in pings %}
                     <li><strong>{{ ping.center.name }}</strong> · {{ ping.distance_km|floatformat:1 }} km away</li>
                 {% endfor %}
             </ul>
+            <p class="mb-0 text-body-secondary">Waiting for a center to accept. You'll see it here.</p>
         </div></div>
     {% else %}
         <div class="alert alert-danger" role="alert">
@@ -36,6 +52,14 @@
             </div>
         </div>
     {% endif %}
+
+    <div class="sc-panel mb-3"><div class="sc-panel-body">
+        <dl class="row mb-0">
+            <dt class="col-5">Report number</dt><dd class="col-7"><strong>#{{ report.pk }}</strong></dd>
+            <dt class="col-5">The person</dt><dd class="col-7">{{ report.get_victim_status_display }}</dd>
+            {% if report.note %}<dt class="col-5">Note</dt><dd class="col-7">{{ report.note }}</dd>{% endif %}
+        </dl>
+    </div></div>
 
     <p>Keep this page open or bookmark it: it's the only link to this report.</p>
 
@@ -52,4 +76,8 @@
     {# No "Report an emergency" button here, so the same emergency isn't reported twice. #}
     {% include "core/partials/emergency.html" with hide_report=True %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'incidents/js/report_status.js' %}"></script>
 {% endblock %}

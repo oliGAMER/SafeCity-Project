@@ -1,0 +1,284 @@
+"""US-4.3: a center volunteer accepts a request (sending a team or receiving the person) or declines it."""
+from decimal import Decimal
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from cooling_points.models import CoolingCenter
+
+from .dispatch import route_incident
+from .models import DispatchPing, IncidentReport
+
+User = get_user_model()
+REQUESTS_URL = reverse("incidents:emergency_requests")
+REQUESTS_DATA_URL = reverse("incidents:emergency_requests_data")
+PIN = ("24.852921", "67.020605")
+
+
+class DispatchTestBase(TestCase):
+    """One report, routed to three centers about 1, 2 and 3 km away, each run by its own volunteer."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.worker = User.objects.create_user(username="dispatch_worker", password="TestPass123!", role="worker")
+        cls.centers = {}
+        cls.volunteers = {}
+        for name, latitude in (("Edhi Point", "24.860000"), ("Gulshan", "24.870000"), ("Korangi", "24.880000")):
+            volunteer = User.objects.create_user(
+                username=f"vol_{name.split()[0].lower()}", password="TestPass123!", role="volunteer",
+            )
+            cls.volunteers[name] = volunteer
+            cls.centers[name] = CoolingCenter.objects.create(
+                name=name, manager=volunteer, address=f"{name} Road, Karachi", capacity=30,
+                latitude=latitude, longitude="67.030000", approval_status="approved", status="open",
+            )
+
+    def setUp(self):
+        self.report = IncidentReport.objects.create(
+            latitude=Decimal(PIN[0]), longitude=Decimal(PIN[1]),
+            victim_status="unconscious", note="Collapsed at the bus stop",
+        )
+        route_incident(self.report)
+
+    def ping(self, center_name):
+        return self.report.pings.get(center=self.centers[center_name])
+
+    def answer(self, action, center_name, **data):
+        self.client.force_login(self.volunteers[center_name])
+        url = reverse(f"incidents:{action}_request", args=[self.ping(center_name).pk])
+        return self.client.post(url, data, follow=True)
+
+    def accept(self, center_name, response_type="dispatch"):
+        return self.answer("accept", center_name, response_type=response_type)
+
+    def decline(self, center_name):
+        return self.answer("decline", center_name)
+
+    def requests_page(self, center_name):
+        self.client.force_login(self.volunteers[center_name])
+        return self.client.get(REQUESTS_URL)
+
+    def status_page(self):
+        self.client.logout()
+        return self.client.get(reverse("incidents:report_received", args=[self.report.public_id]))
+
+    def status_data(self):
+        return self.client.get(reverse("incidents:report_status_data", args=[self.report.public_id]))
+
+
+class AcceptWithAChoiceTests(DispatchTestBase):
+    """Card item 1: accepting shows the choice and records the center and time."""
+
+    def test_a_waiting_request_offers_both_choices_and_decline(self):
+        response = self.requests_page("Edhi Point")
+        ping = self.ping("Edhi Point")
+        self.assertContains(response, reverse("incidents:accept_request", args=[ping.pk]))
+        self.assertContains(response, 'name="response_type" value="dispatch"')
+        self.assertContains(response, 'name="response_type" value="on_site"')
+        self.assertContains(response, "Send a team to the location")
+        self.assertContains(response, "Receive the person at Edhi Point")
+        self.assertContains(response, reverse("incidents:decline_request", args=[ping.pk]))
+
+    def test_accepting_records_the_center_the_choice_and_the_time(self):
+        before = timezone.now()
+        response = self.accept("Edhi Point", "on_site")
+        after = timezone.now()
+        self.report.refresh_from_db()
+        ping = self.ping("Edhi Point")
+        self.assertEqual(self.report.status, IncidentReport.Status.ACCEPTED)
+        self.assertEqual(self.report.accepted_center, self.centers["Edhi Point"])
+        self.assertEqual(self.report.response_type, IncidentReport.ResponseType.ON_SITE)
+        self.assertEqual(ping.response, DispatchPing.Response.ACCEPTED)
+        self.assertTrue(before <= ping.responded_at <= after)
+        self.assertContains(response, f"You accepted report #{self.report.pk}")
+
+    def test_the_accepted_request_shows_the_choice(self):
+        self.accept("Edhi Point", "dispatch")
+        response = self.requests_page("Edhi Point")
+        self.assertContains(response, "You accepted:</strong> Team sent to the location")
+        self.assertContains(response, PIN[0])  # still theirs to handle, so the location stays
+        self.assertNotContains(response, reverse("incidents:accept_request", args=[self.ping("Edhi Point").pk]))
+
+    def test_a_choice_is_required(self):
+        for data in ({}, {"response_type": "teleport"}):
+            with self.subTest(data=data):
+                response = self.answer("accept", "Edhi Point", **data)
+                self.assertContains(response, "Choose how you will help")
+                self.report.refresh_from_db()
+                self.assertEqual(self.report.status, IncidentReport.Status.OPEN)
+                self.assertEqual(self.ping("Edhi Point").response, DispatchPing.Response.PENDING)
+
+    def test_answers_must_be_posted(self):
+        self.client.force_login(self.volunteers["Edhi Point"])
+        for action in ("accept", "decline"):
+            url = reverse(f"incidents:{action}_request", args=[self.ping("Edhi Point").pk])
+            self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_a_volunteer_can_only_answer_their_own_centers_requests(self):
+        self.client.force_login(self.volunteers["Gulshan"])
+        url = reverse("incidents:accept_request", args=[self.ping("Edhi Point").pk])
+        self.assertEqual(self.client.post(url, {"response_type": "dispatch"}).status_code, 404)
+        self.assertEqual(self.ping("Edhi Point").response, DispatchPing.Response.PENDING)
+
+    def test_workers_get_403_and_guests_must_log_in(self):
+        url = reverse("incidents:accept_request", args=[self.ping("Edhi Point").pk])
+        response = self.client.post(url, {"response_type": "dispatch"})
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={url}', fetch_redirect_response=False)
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.post(url, {"response_type": "dispatch"}).status_code, 403)
+        self.assertEqual(self.ping("Edhi Point").response, DispatchPing.Response.PENDING)
+
+    def test_the_accepting_center_shows_in_django_admin(self):
+        self.accept("Edhi Point")
+        self.client.force_login(User.objects.create_superuser(username="accept_admin", password="TestPass123!"))
+        response = self.client.get(reverse("admin:incidents_incidentreport_changelist"))
+        self.assertContains(response, "Edhi Point")
+
+
+class FirstAcceptanceWinsTests(DispatchTestBase):
+    """Card item 2: the first acceptance locks the report; other centers see it as taken."""
+
+    def test_the_other_requests_are_marked_taken(self):
+        self.accept("Edhi Point")
+        self.assertEqual(self.ping("Gulshan").response, DispatchPing.Response.EXPIRED)
+        self.assertEqual(self.ping("Korangi").response, DispatchPing.Response.EXPIRED)
+
+    def test_a_second_center_cannot_accept_a_taken_report(self):
+        self.accept("Edhi Point", "dispatch")
+        response = self.accept("Gulshan", "on_site")
+        self.assertContains(response, f"Another center already accepted report #{self.report.pk}.")
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.accepted_center, self.centers["Edhi Point"])
+        self.assertEqual(self.report.response_type, IncidentReport.ResponseType.DISPATCH)
+        self.assertEqual(self.ping("Gulshan").response, DispatchPing.Response.EXPIRED)
+
+    def test_other_centers_see_it_as_taken_without_the_location(self):
+        self.accept("Edhi Point")
+        response = self.requests_page("Gulshan")
+        self.assertContains(response, f"Report #{self.report.pk}")
+        self.assertContains(response, "Another center accepted this request.")
+        self.assertNotContains(response, PIN[0])
+        self.assertNotContains(response, reverse("incidents:accept_request", args=[self.ping("Gulshan").pk]))
+
+    def test_the_report_is_locked_while_a_center_answers(self):
+        with mock.patch.object(
+            IncidentReport.objects, "select_for_update", wraps=IncidentReport.objects.select_for_update,
+        ) as lock:
+            self.accept("Edhi Point")
+        lock.assert_called_once_with()
+
+    def test_a_request_already_answered_in_another_tab_is_not_answered_again(self):
+        self.decline("Edhi Point")
+        response = self.accept("Edhi Point")
+        self.assertContains(response, f"Report #{self.report.pk} is no longer waiting for an answer.")
+        self.assertEqual(self.ping("Edhi Point").response, DispatchPing.Response.DECLINED)
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, IncidentReport.Status.OPEN)
+
+    def test_the_requests_page_notices_when_a_request_is_taken(self):
+        gulshan = self.ping("Gulshan")
+        self.client.force_login(self.volunteers["Gulshan"])
+        before = self.client.get(REQUESTS_DATA_URL).json()
+        self.assertEqual(before, {"pings": [f"{gulshan.pk}:pending"], "waiting": 1})
+        self.accept("Edhi Point")
+        self.client.force_login(self.volunteers["Gulshan"])
+        after = self.client.get(REQUESTS_DATA_URL)
+        self.assertEqual(after.json(), {"pings": [f"{gulshan.pk}:expired"], "waiting": 0})
+        self.assertIn("no-store", after["Cache-Control"])
+
+
+class ReporterSeesTheUpdateTests(DispatchTestBase):
+    """Card item 3: the reporter's status page shows the update within 15 seconds (it checks every 10 s)."""
+
+    def test_while_waiting_it_lists_the_centers_asked(self):
+        response = self.status_page()
+        self.assertContains(response, "Sent to the 3 nearest cooling centers")
+        self.assertContains(response, "Waiting for a center to accept.")
+
+    def test_after_a_team_is_sent_it_says_help_is_coming(self):
+        self.accept("Edhi Point", "dispatch")
+        response = self.status_page()
+        self.assertContains(response, "Help is coming: Edhi Point accepted your report.")
+        self.assertContains(response, "A team from Edhi Point is on the way to the location.")
+        self.assertNotContains(response, "Waiting for a center to accept.")
+
+    def test_for_receive_on_site_it_says_where_to_take_the_person(self):
+        self.accept("Edhi Point", "on_site")
+        response = self.status_page()
+        self.assertContains(response, "Edhi Point will receive the person.")
+        self.assertContains(response, "Edhi Point Road, Karachi")
+        self.assertContains(response, "destination=24.860000,67.030000")
+
+    def test_the_page_checks_for_updates_every_10_seconds(self):
+        response = self.status_page()
+        data_url = reverse("incidents:report_status_data", args=[self.report.public_id])
+        self.assertContains(response, f'data-status-url="{data_url}"')
+        self.assertContains(response, f'data-state="{self.status_data().json()["state"]}"')
+        self.assertContains(response, "incidents/js/report_status.js")
+        self.assertContains(response, "this page updates every 10 seconds")
+        self.assertContains(response, 'id="status-connection"')
+
+    def test_the_status_changes_when_a_center_answers(self):
+        waiting = self.status_data().json()["state"]
+        self.decline("Korangi")
+        declined = self.status_data().json()["state"]
+        self.accept("Edhi Point")
+        accepted = self.status_data().json()["state"]
+        self.assertEqual(len({waiting, declined, accepted}), 3)
+
+    def test_the_status_data_holds_no_details_and_is_never_cached(self):
+        self.client.logout()
+        response = self.status_data()
+        self.assertEqual(set(response.json()), {"state"})
+        self.assertNotContains(response, PIN[0])
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_an_unknown_report_has_no_status(self):
+        url = reverse("incidents:report_status_data", args=["00000000-0000-0000-0000-000000000000"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class DeclineTests(DispatchTestBase):
+    """Card item 4: a volunteer can decline a request; it is marked declined."""
+
+    def test_declining_marks_the_request_declined(self):
+        before = timezone.now()
+        response = self.decline("Korangi")
+        ping = self.ping("Korangi")
+        self.assertEqual(ping.response, DispatchPing.Response.DECLINED)
+        self.assertTrue(before <= ping.responded_at <= timezone.now())
+        self.assertContains(response, f"You declined report #{self.report.pk}.")
+        # The others can still accept it.
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, IncidentReport.Status.OPEN)
+        self.assertEqual(self.ping("Edhi Point").response, DispatchPing.Response.PENDING)
+
+    def test_decline_asks_first(self):
+        response = self.requests_page("Korangi")
+        self.assertContains(response, f"return confirm('Decline report #{self.report.pk}?")
+
+    def test_a_declined_request_shows_as_declined_without_the_location(self):
+        self.decline("Korangi")
+        response = self.requests_page("Korangi")
+        self.assertContains(response, "You declined this request.")
+        self.assertNotContains(response, PIN[0])
+        self.client.force_login(self.volunteers["Korangi"])
+        self.assertEqual(self.client.get(REQUESTS_DATA_URL).json()["waiting"], 0)
+
+    def test_a_taken_report_cannot_be_declined(self):
+        self.accept("Edhi Point")
+        response = self.decline("Gulshan")
+        self.assertContains(response, "Another center already accepted")
+        self.assertEqual(self.ping("Gulshan").response, DispatchPing.Response.EXPIRED)
+
+    def test_when_every_center_declines_the_reporter_is_told_to_call(self):
+        for name in self.centers:
+            self.decline(name)
+        response = self.status_page()
+        self.assertContains(response, "No cooling center is available right now.")
+        self.assertContains(response, 'href="tel:1122"')
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, IncidentReport.Status.OPEN)

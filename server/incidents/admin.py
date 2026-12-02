@@ -19,7 +19,7 @@ class DispatchPingInline(admin.TabularInline):
 
 @admin.register(IncidentReport)
 class IncidentReportAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "victim_status", "status", "risk_zone", "reporter", "created_at")
+    list_display = ("__str__", "victim_status", "status", "accepted_center", "risk_zone", "reporter", "created_at")
     list_filter = ("status", "victim_status")
     inlines = [DispatchPingInline]
 
