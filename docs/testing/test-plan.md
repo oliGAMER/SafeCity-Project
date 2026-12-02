@@ -4,12 +4,12 @@
 |---|---|
 | Project | SafeCity: heatwave safety platform (Karachi pilot) |
 | Team | Ahmad Mustafa Khan, Omar Qazi, Junaid Ahmed (Section 102112) |
-| Version | Sprint 1, 18 Nov 2026 |
+| Version | Sprint 2, 2 Dec 2026 (Sprint 1: 18 Nov 2026) |
 | Test cases | [test-cases.md](test-cases.md) |
 
 ## 1. Purpose
 
-This plan explains how we check that each user story meets its acceptance criteria and our Definition of Done, and how the results are recorded. It covers Sprint 1 and is updated each sprint.
+This plan explains how we check that each user story meets its acceptance criteria and our Definition of Done, and how the results are recorded. It covers Sprints 1 and 2 and is updated each sprint.
 
 ## 2. Scope
 
@@ -22,7 +22,9 @@ This plan explains how we check that each user story meets its acceptance criter
 | Predictive Heat Island Mapping | US-3.1 Manage risk zones, US-3.2 Ingest weather data |
 | Whole system | Shared layout and navigation, deployment to Render |
 
-**Out of scope for Sprint 1:** Sprint 2 stories (US-2.4, 3.3, 4.1–4.8). Load testing beyond the checks in section 7. Browsers other than those in section 5.
+**In scope for Sprint 2:** US-2.4 Live status, US-2.5 Flag low supplies, US-3.3 Auto-update severity, US-3.4 Threshold alerts, US-3.5 Zone history, US-4.1 Report an emergency, US-4.2 Auto-route, US-4.3 Accept a dispatch, US-4.5 Resolve, US-4.8 Archive incident; re-approval after edits, the anonymous report limit, confirm before critical actions, light / dark mode, and the Urdu / English toggle.
+
+**Out of scope:** US-3.6 Web push and US-4.7 Photo upload (not in v1), US-4.4 and US-4.6 (not built). Load testing beyond the checks in section 7. Browsers other than those in section 5.
 
 ## 3. Approach
 
@@ -104,3 +106,18 @@ Bugs are added as Trello cards (or as a comment on the story's card) with steps 
 |---|---|
 | Automated tests | 192, all passing on `develop` (GitHub Actions, 18 Nov 2026) |
 | Manual and deployment cases | See the Result column in [test-cases.md](test-cases.md) |
+
+
+## 12. Results summary (Sprint 2)
+
+| | |
+|---|---|
+| Automated tests | 516, all passing on `develop` and `main` (GitHub Actions and a local run, 2 Dec 2026, after the Urdu toggle and hourly weather); 192 at the end of Sprint 1 |
+| CI runs, 21 Nov – 2 Dec | 48, all passing |
+| Test cases | 158, plus the 7 deployment smoke tests: 136 before this update, 14 added for US-3.3, 3.4 and 3.5, and 8 for the Urdu toggle |
+| Manual cases run on 2 Dec (local copy of `develop`) | 11 run: 9 pass, 1 partly (TC-4.3-10, SQLite only), 1 fail (TC-THEME-05, contrast); plus 3 new browser checks for US-3.3, 3.4 and 3.5, all pass |
+| Urdu toggle, manual (2 Dec) | TC-URDU-06 to 08 pass: the Urdu text checked by a fluent reader, a report sent in Urdu, and switching language keeps what's been entered |
+| Not run | TC-2.6-07 and TC-4.1-07 need a real phone that shares its location |
+| On the live site | TC-3.2-07 partly: the hourly weather job ran by hand on `main` (2 Dec) and updated all 3 zones |
+| Next, on the live site (Sprint 2 live since 2 Dec) | TC-3.2-06, the hourly part of TC-3.2-07, TC-SPAM-06, TC-4.3-10 on MySQL, and the deployment smoke tests DEP-01 to DEP-07 |
+| Bugs found | 3 (see "Bugs found by the Sprint 2 manual tests" in [test-cases.md](test-cases.md)) |
