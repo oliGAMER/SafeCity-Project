@@ -40,16 +40,15 @@ Also finished:
 - **"Are you sure?" before critical actions** (Should) ([#36](https://github.com/oliGAMER/SafeCity-Project/pull/36), Ahmad). On 2 Dec it was updated so the Decline and Archive-report prompts from US-4.3 and US-4.8 use the same dialog.
 - **Urdu / English toggle** (Should) on the report flow (form, status page, limit page) plus a home-page button ([#41](https://github.com/oliGAMER/SafeCity-Project/pull/41), Ahmad). The Urdu was checked by Ahmad. Merged on the evening of 2 Dec after Omar's review.
 - **Release to the live site:** `develop` merged into `main` twice on 2 Dec ([#42](https://github.com/oliGAMER/SafeCity-Project/pull/42) for #27–#40, [#44](https://github.com/oliGAMER/SafeCity-Project/pull/44) for the Urdu toggle and the hourly weather), by Omar.
+- **Live smoke tests** (DEP-01 to DEP-07) passed on 2 Dec after the release (Omar and Junaid), and Refresh weather worked on the live site again.
 
 ## Not completed
 
 | Story or task | What's left | Next step |
 |---|---|---|
-| Refresh weather on the live site (bug) | Render's servers can't reach Open-Meteo, so the admin's Refresh weather button fails there. Since 2 Dec the hourly job updates the weather instead | Keep the bug card open |
 | US-4.4 Timed escalation (Should, 5) and US-4.6 Incident log (Should, 3) | Not started | Product Backlog |
 | US-3.6 Web push (Could, 3) | Junaid took it on 29 Nov; dropped on 2 Dec because it's not in v1 scope | Product Backlog |
 | US-4.7 Photo upload (Could, 2) | Not started; labelled "Not in v1 scope" | Product Backlog |
-| Live smoke tests (DEP-01 to DEP-07) | Not run on the live site since the Sprint 2 release | Run before the demo on 4 Dec |
 
 ## Numbers
 

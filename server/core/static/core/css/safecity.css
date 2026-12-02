@@ -294,6 +294,11 @@ table,
   color: var(--sc-danger);
 }
 
+/* Bootstrap's red text is just under 4.5:1 on our cards (TC-THEME-05); use the site's red, which passes in both themes. */
+.text-danger {
+  color: var(--sc-danger) !important;
+}
+
 .alert {
   --bs-alert-border-radius: var(--sc-radius);
   display: flex;
