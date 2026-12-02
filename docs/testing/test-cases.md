@@ -212,6 +212,18 @@ Tests in `incidents/test_accept.py`. Also covers the follow-ups decided on #29 a
 | TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Not run yet |
 | TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Not run yet |
 
+## US-4.5 Resolve incident
+
+Tests in `incidents/test_resolve.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.5-01 | Resolving records the outcome, the time and the response time | Auto | `ResolveRecordsTheOutcomeTests`: `test_the_accepted_request_offers_resolve_with_the_outcomes`, `test_resolving_records_the_outcome_the_time_and_the_response_time`, `test_an_outcome_is_required` | Status Resolved; outcome and resolved time saved; response time = acceptance minus report time | Pass (local) |
+| TC-4.5-02 | Only the accepting center can resolve, once, by POST | Auto | `test_only_the_accepting_center_can_resolve`, `test_a_report_is_resolved_only_once`, `test_a_report_nobody_accepted_cannot_be_resolved`, `test_the_report_is_locked_while_it_is_resolved`, `test_must_be_posted_by_a_volunteer` | Other centers refused (404 for someone else's request); a second resolve changes nothing; 405 / 403 / login | Pass (local) |
+| TC-4.5-03 | Resolved reports leave the requests page and stay on record | Auto | `ResolvedLeavesTheListTests`: all tests | Gone from every center's list; record, pings, outcome and response time in Django admin; can't be deleted; reporter sees "Resolved" | Pass (local) |
+| TC-4.5-04 | Outcomes and severity logs are kept as data | Auto | `KeptAsDataTests`: all tests | Outcome stored as a fixed category; the report keeps its zone; severity log can't be deleted | Pass (local) |
+| TC-4.5-05 | Resolve from a phone | Manual | Volunteer accepts a request, then chooses an outcome and taps "Mark resolved / safe" | Request leaves the list; the reporter's page shows "Resolved" | Not run yet |
+
 ## Spam limit for anonymous reports
 
 Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default 20 reports per 10 minutes).
