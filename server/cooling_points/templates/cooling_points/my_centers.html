@@ -33,6 +33,26 @@
                         <td>
                             <strong>{{ center.name }}</strong>
                             <span class="sc-cell-sub">{{ center.address }}</span>
+                            {% if center.approval_status == "approved" %}
+                            <details class="mt-2">
+                                <summary class="small">
+                                    Running low{% if center.low_supplies %}: <strong>{{ center.low_supplies }}</strong>{% else %}?{% endif %}
+                                </summary>
+                                <form method="post" action="{% url 'cooling_points:update_low_supplies' center.id %}" class="mt-2">
+                                    {% csrf_token %}
+                                    {% for key, label, is_low in center.amenity_status %}
+                                        <div class="form-check sc-choice">
+                                            <input class="form-check-input" type="checkbox" name="low_supplies" value="{{ key }}"
+                                                   id="low-{{ center.id }}-{{ key }}" {% if is_low %}checked{% endif %}>
+                                            <label class="form-check-label" for="low-{{ center.id }}-{{ key }}">{{ label }}</label>
+                                        </div>
+                                    {% empty %}
+                                        <p class="form-text mb-2">This center has no amenities listed. Add them with Edit first.</p>
+                                    {% endfor %}
+                                    <button type="submit" class="btn btn-sm btn-outline-dark">Save</button>
+                                </form>
+                            </details>
+                            {% endif %}
                         </td>
                         <td>
                             {# Live controls only for approved centers (review on #27). #}

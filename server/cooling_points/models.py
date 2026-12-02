@@ -86,6 +86,8 @@ class CoolingCenter(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, validators=[MinValueValidator(-180), MaxValueValidator(180)])
     operating_hours = models.CharField(max_length=100, blank=True)  # e.g. "9:00 am - 7:00 pm"
     amenities = models.TextField(blank=True)  # e.g. "Water, Shade, Seating"
+    # Amenities the volunteer marked as running low (US-2.5), e.g. "Water, First aid".
+    low_supplies = models.TextField(blank=True)
     is_archived = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="closed") # status of cooling center
     approval_status = models.CharField(max_length=10, choices=APPROVAL_CHOICES, default="pending") # approval of admin
@@ -169,6 +171,39 @@ class CoolingCenter(models.Model):
     # for string representation of the obj
     def __str__(self):
         return self.name
+
+    @classmethod
+    def amenity_keys_in(cls, text):
+        """Amenity keys named in comma-separated text: "Water, First aid" -> {"water", "first_aid"}."""
+        by_label = {label.lower(): key for key, label in cls.AMENITY_CHOICES}
+        return {by_label[part.strip().lower()] for part in text.split(",") if part.strip().lower() in by_label}
+
+    def low_supply_keys(self):
+        """The amenities flagged as running low that the center still offers, as keys.
+        A flag for an amenity removed later is ignored, so routing never acts on it (review on #31)."""
+        return self.amenity_keys_in(self.low_supplies) & self.amenity_keys_in(self.amenities)
+
+    def amenity_status(self):
+        """Each amenity this center offers, with whether it's running low (US-2.5):
+        a list of (key, label, is_low), in the order the center lists them."""
+        by_label = {label.lower(): key for key, label in self.AMENITY_CHOICES}
+        low = self.low_supply_keys()
+        status = []
+        for label in (part.strip() for part in self.amenities.split(",")):
+            if label:
+                key = by_label.get(label.lower())
+                status.append((key, label, key in low))
+        return status
+
+    def set_low_supplies(self, keys):
+        """Flag these amenities as running low (an empty list clears every flag).
+        Only amenities this center actually offers can be flagged."""
+        offered = self.amenity_keys_in(self.amenities)
+        labels = dict(self.AMENITY_CHOICES)
+        self.low_supplies = ", ".join(
+            labels[key] for key, _ in self.AMENITY_CHOICES if key in keys and key in offered
+        )
+        self.save(update_fields=["low_supplies"])
 
     # Less than or equal to capacityv
     class Meta:

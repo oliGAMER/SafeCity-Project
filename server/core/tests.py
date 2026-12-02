@@ -1,7 +1,10 @@
+import re
 from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
+
+from django.contrib.staticfiles import finders
 
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
@@ -84,7 +87,7 @@ class HomePageLinkTests(TestCase):
         self.assertContains(response, reverse("cooling_points:my_cooling_centers"))
         self.assertContains(response, reverse("cooling_points:register_cooling_center"))
         self.assertNotContains(response, reverse("cooling_points:pending_cooling_centers"))
-        self.assertNotContains(response, reverse("risk_zones:zone_list"))
+        self.assertNotContains(response, f'href="{reverse("risk_zones:zone_list")}"')
 
     def test_admin_sees_pending_centers_and_risk_zones(self):
         self.client.force_login(self.admin_user)
@@ -92,6 +95,51 @@ class HomePageLinkTests(TestCase):
         self.assertContains(response, reverse("cooling_points:pending_cooling_centers"))
         self.assertContains(response, reverse("risk_zones:zone_list"))
         self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))
+
+
+class HomeMapLinkTests(TestCase):
+    """US-3.3: every signed-in role can reach the heat risk map from the home page."""
+
+    def test_every_role_sees_the_map_link(self):
+        for role in ("worker", "volunteer", "admin"):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=f"map_link_{role}", password="test-only-password", role=role
+                )
+                self.client.force_login(user)
+                response = self.client.get(reverse("home"))
+                self.assertContains(response, f'href="{reverse("risk_zones:heat_map")}"')
+
+
+class HeatAlertHomeTests(TestCase):
+    """US-3.4: workers get the heat warning banner area on the home page; other roles do not."""
+
+    def test_only_workers_get_the_banner_area_and_script(self):
+        for role, expected in (("worker", True), ("volunteer", False), ("admin", False)):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=f"alert_home_{role}", password="test-only-password", role=role
+                )
+                self.client.force_login(user)
+                response = self.client.get(reverse("home"))
+                if expected:
+                    self.assertContains(response, 'id="heat-alert"')
+                    self.assertContains(response, reverse("risk_zones:worker_alert"))
+                    self.assertContains(response, f'data-help-url="{reverse("incidents:report_emergency")}"')
+                    self.assertContains(response, "risk_zones/js/heat_alert.js")
+                else:
+                    self.assertNotContains(response, 'id="heat-alert"')
+                    self.assertNotContains(response, "risk_zones/js/heat_alert.js")
+
+    def test_guest_gets_no_banner_area(self):
+        self.assertNotContains(self.client.get(reverse("home")), 'id="heat-alert"')
+
+    def test_admin_home_links_to_check_in_rates(self):
+        admin_user = User.objects.create_user(
+            username="rates_home_admin", password="test-only-password", role="admin"
+        )
+        self.client.force_login(admin_user)
+        self.assertContains(self.client.get(reverse("home")), f'href="{reverse("risk_zones:response_rates")}"')
 
 
 class BaseLayoutTests(TestCase):
@@ -132,7 +180,7 @@ class BaseLayoutTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertNotContains(response, reverse("cooling_points:my_cooling_centers"))
         self.assertNotContains(response, reverse("cooling_points:pending_cooling_centers"))
-        self.assertNotContains(response, reverse("risk_zones:zone_list"))
+        self.assertNotContains(response, f'href="{reverse("risk_zones:zone_list")}"')
 
     def test_current_page_is_marked_in_sidebar(self):
         self.client.force_login(self.volunteer)
@@ -146,6 +194,74 @@ class BaseLayoutTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, "layout_volunteer")
         self.assertContains(response, "(Volunteer)")
+
+
+class ThemeToggleTests(TestCase):
+    """Light/dark mode: light by default, a toggle on every page, the saved choice applied early."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.worker = User.objects.create_user(
+            username="theme_worker", password="test-only-password", role="worker"
+        )
+
+    def test_light_is_the_default(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, '<html lang="en">', html=False)
+        self.assertNotContains(response, 'data-bs-theme="dark"', html=False)
+        self.assertContains(response, 'aria-pressed="false"', html=False)
+
+    def test_toggle_is_in_the_top_bar_for_guests_and_signed_in_users(self):
+        self.assertContains(self.client.get(reverse("home")), "data-theme-toggle", count=1)
+        self.client.force_login(self.worker)
+        self.assertContains(self.client.get(reverse("home")), "data-theme-toggle", count=1)
+
+    def test_toggle_is_on_the_log_in_and_register_pages(self):
+        for name in ("accounts:login", "accounts:register"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, 'class="sc-auth-tools"', html=False)
+                self.assertContains(response, "data-theme-toggle", count=1)
+
+    def test_toggle_is_an_accessible_toggle_button(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(
+            response,
+            'class="btn sc-icon-btn sc-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Dark mode"',
+            html=False,
+        )
+
+    def test_saved_choice_is_applied_before_the_stylesheets(self):
+        # No flash: the <head> script runs before any CSS loads.
+        page = self.client.get(reverse("home")).content.decode()
+        self.assertLess(page.index('localStorage.getItem("sc-theme")'), page.index("bootstrap.min.css"))
+        self.assertIn("core/js/theme.js", page)
+
+
+class ThemeStylesheetTests(SimpleTestCase):
+    """The dark colors in safecity.css, read straight from the file."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with open(finders.find("core/css/safecity.css"), encoding="utf-8") as f:
+            cls.css = f.read()
+        cls.dark = re.search(r':root\[data-bs-theme="dark"\] \{(.*?)\n\}', cls.css, re.S).group(1)
+
+    def test_dark_theme_redefines_the_main_colors(self):
+        for name in ("--sc-ink", "--sc-bg", "--sc-surface", "--sc-heat", "--sc-danger", "--sc-ok", "--sc-warn"):
+            with self.subTest(color=name):
+                self.assertIn(f"{name}:", self.dark)
+
+    def test_emergency_red_is_the_same_in_both_themes(self):
+        self.assertIn("--sc-emergency: #b91c1c;", self.css)
+        self.assertNotIn("--sc-emergency", self.dark)
+        self.assertIn("--bs-btn-bg: var(--sc-emergency);", self.css)
+
+    def test_dark_maps_filter_only_the_tiles(self):
+        self.assertIn(':root[data-bs-theme="dark"] .leaflet-tile-pane {', self.css)
+        self.assertNotIn(".leaflet-overlay-pane", self.css)
+        self.assertNotIn(".leaflet-marker-pane", self.css)
 
 
 class FormStylingTests(TestCase):

@@ -1,6 +1,7 @@
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -8,14 +9,23 @@ from django.urls import reverse
 from cooling_points.models import CoolingCenter
 from risk_zones.models import RiskZone
 
-from .models import DispatchPing, IncidentReport, zone_for_point
+from .dispatch import route_incident
+from .models import DispatchPing, DispatchSettings, IncidentReport, zone_for_point
 
 User = get_user_model()
 REPORT_URL = reverse("incidents:report_emergency")
 DISCLAIMER = "SafeCity supplements, and does not replace, local emergency services."
 
 
-class ReportEmergencyTests(TestCase):
+class FreshCacheTestCase(TestCase):
+    """Clears the anonymous-report counter, so tests don't use up each other's spam limit."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
+
+class ReportEmergencyTests(FreshCacheTestCase):
     """US-4.1: anyone can report a heat emergency with a pin and the person's status."""
 
     @classmethod
@@ -147,7 +157,7 @@ class ReportEmergencyTests(TestCase):
         self.assertEqual((report.note, str(report.latitude)), ("Near the bus stop", "24.852921"))
 
 
-class AutoRouteTests(TestCase):
+class AutoRouteTests(FreshCacheTestCase):
     """US-4.2: a new report pings the 3 nearest available centers; volunteers see it live."""
 
     @classmethod
@@ -267,7 +277,8 @@ class AutoRouteTests(TestCase):
         self.report()
         self.client.force_login(self.volunteer)
         response = self.client.get(reverse("incidents:emergency_requests_data"))
-        self.assertEqual(response.json()["pings"], [DispatchPing.objects.get().id])
+        # One "id:answer" entry per listed request (US-4.3), and how many still wait for an answer.
+        self.assertEqual(response.json(), {"pings": [f"{DispatchPing.objects.get().id}:pending"], "waiting": 1})
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_requests_page_warns_when_the_connection_is_lost(self):
@@ -301,3 +312,177 @@ class AutoRouteTests(TestCase):
         self.client.force_login(admin_user)
         response = self.client.get(reverse("admin:incidents_incidentreport_change", args=[IncidentReport.objects.get().pk]))
         self.assertContains(response, "Mine")
+
+
+class LowSupplyRoutingTests(FreshCacheTestCase):
+    """US-2.5: centers low on an admin-chosen critical supply are pinged last, or never."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.volunteer = User.objects.create_user(username="supply_volunteer", password="TestPass123!", role="volunteer")
+
+    def setUp(self):
+        super().setUp()
+        self.centers = {
+            name: CoolingCenter.objects.create(
+                name=name, manager=self.volunteer, address="Karachi", capacity=30,
+                latitude=lat, longitude="67.030000", approval_status="approved", status="open",
+                amenities="Water, Fans, First aid",
+            )
+            for name, lat in (("1 near", "24.860000"), ("2", "24.870000"), ("3", "24.880000"), ("4 far", "24.890000"))
+        }
+
+    def route(self):
+        report = IncidentReport.objects.create(latitude="24.852921", longitude="67.020605", victim_status="conscious")
+        return [ping.center.name for ping in route_incident(report)]
+
+    def use_rule(self, rule, critical="water,first_aid"):
+        rules = DispatchSettings.load()
+        rules.low_supply_rule, rules.critical_supplies = rule, critical
+        rules.save()
+
+    def test_defaults_are_water_and_first_aid_deprioritized(self):
+        rules = DispatchSettings.load()
+        self.assertEqual(rules.critical_keys(), {"water", "first_aid"})
+        self.assertEqual(rules.low_supply_rule, "deprioritize")
+
+    def test_a_center_low_on_a_critical_supply_is_pinged_last(self):
+        self.centers["1 near"].set_low_supplies(["water"])
+        self.assertEqual(self.route(), ["2", "3", "4 far"])
+
+    def test_a_non_critical_flag_does_not_change_routing(self):
+        self.centers["1 near"].set_low_supplies(["fans"])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_a_flag_for_an_amenity_the_center_no_longer_offers_is_ignored(self):
+        center = self.centers["1 near"]
+        center.set_low_supplies(["water"])
+        center.amenities = "Fans, First aid"   # Water removed later
+        center.save(update_fields=["amenities"])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_deprioritized_centers_are_still_used_if_everyone_is_low(self):
+        for center in self.centers.values():
+            center.set_low_supplies(["water"])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_exclude_never_pings_centers_low_on_a_critical_supply(self):
+        self.use_rule("exclude")
+        for name in ("1 near", "2", "3"):
+            self.centers[name].set_low_supplies(["first_aid"])
+        self.assertEqual(self.route(), ["4 far"])
+
+    def test_exclude_with_nobody_left_tells_the_reporter_to_call(self):
+        self.use_rule("exclude")
+        for center in self.centers.values():
+            center.set_low_supplies(["water"])
+        response = self.client.post(REPORT_URL, {"latitude": "24.852921", "longitude": "67.020605",
+                                                 "victim_status": "unconscious"}, follow=True)
+        self.assertContains(response, "No cooling center is available right now.")
+
+    def test_clearing_the_flag_restores_priority(self):
+        self.centers["1 near"].set_low_supplies(["water"])
+        self.centers["1 near"].set_low_supplies([])
+        self.assertEqual(self.route(), ["1 near", "2", "3"])
+
+    def test_admin_chooses_which_supplies_are_critical(self):
+        self.use_rule("deprioritize", critical="fans")
+        self.centers["1 near"].set_low_supplies(["fans"])
+        self.assertEqual(self.route(), ["2", "3", "4 far"])
+
+    def test_settings_page_is_a_single_record_with_checkboxes(self):
+        admin_user = User.objects.create_superuser(username="supply_admin", password="TestPass123!")
+        self.client.force_login(admin_user)
+        response = self.client.get(reverse("admin:incidents_dispatchsettings_changelist"))
+        change_url = reverse("admin:incidents_dispatchsettings_change", args=[DispatchSettings.load().pk])
+        self.assertRedirects(response, change_url)
+        self.client.post(change_url, {"critical_supplies": ["water", "shade"], "low_supply_rule": "exclude",
+                                      "anonymous_report_limit": 20, "anonymous_report_window_minutes": 10})
+        rules = DispatchSettings.load()
+        self.assertEqual((rules.critical_keys(), rules.low_supply_rule), ({"water", "shade"}, "exclude"))
+        self.assertEqual(self.client.get(reverse("admin:incidents_dispatchsettings_add")).status_code, 403)
+        self.assertEqual(DispatchSettings.objects.count(), 1)
+
+
+class AnonymousReportLimitTests(FreshCacheTestCase):
+    """Spam protection: one network can send only a set number of anonymous reports in a time window."""
+
+    DATA = {"latitude": "24.852921", "longitude": "67.020605", "victim_status": "conscious", "note": ""}
+
+    def setUp(self):
+        super().setUp()
+        self.set_limit(2)
+
+    def set_limit(self, limit, minutes=10):
+        rules = DispatchSettings.load()
+        rules.anonymous_report_limit, rules.anonymous_report_window_minutes = limit, minutes
+        rules.save()
+
+    def report(self, client=None, data=None):
+        return (client or self.client).post(REPORT_URL, data or self.DATA)
+
+    def test_anonymous_reports_over_the_limit_are_blocked_with_call_buttons(self):
+        self.report()
+        self.report()
+        response = self.report()
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, "Your report was <strong>not</strong> sent.", status_code=429)
+        self.assertContains(response, 'href="tel:1122"', status_code=429)
+        self.assertEqual(IncidentReport.objects.count(), 2)
+
+    def test_each_network_has_its_own_limit(self):
+        self.report()
+        self.report()
+        other_network = self.client_class(HTTP_CF_CONNECTING_IP="203.0.113.9")
+        self.assertEqual(self.report(other_network).status_code, 302)
+        self.assertEqual(IncidentReport.objects.count(), 3)
+
+    def test_logged_in_users_are_never_limited(self):
+        worker = User.objects.create_user(username="limit_worker", password="TestPass123!", role="worker")
+        self.client.force_login(worker)
+        for _ in range(3):
+            self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(IncidentReport.objects.filter(reporter=worker).count(), 3)
+
+    def test_invalid_forms_do_not_use_up_the_limit(self):
+        for _ in range(2):
+            self.assertEqual(self.report(data={"victim_status": "conscious"}).status_code, 200)
+        self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(self.report().status_code, 302)
+
+    def test_a_limit_of_zero_turns_it_off(self):
+        self.set_limit(0)
+        for _ in range(3):
+            self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(IncidentReport.objects.count(), 3)
+
+    def test_the_counter_resets_when_the_window_ends(self):
+        self.report()
+        self.report()
+        self.assertEqual(self.report().status_code, 429)
+        cache.clear()  # Stands in for the window ending: the counter expires from the cache.
+        self.assertEqual(self.report().status_code, 302)
+
+    def test_a_report_sent_while_another_is_being_saved_is_counted(self):
+        # Two reports at the same moment: the second arrives before the first has finished.
+        self.set_limit(1)
+        second = []
+
+        def second_report_meanwhile(report):
+            if not second:  # only once
+                second.append(None)
+                second[0] = self.report(self.client_class())
+            return []
+
+        with mock.patch("incidents.views.route_incident", side_effect=second_report_meanwhile):
+            self.assertEqual(self.report().status_code, 302)
+        self.assertEqual(second[0].status_code, 429)
+        self.assertEqual(IncidentReport.objects.count(), 1)
+
+    def test_admin_settings_show_the_spam_section(self):
+        admin_user = User.objects.create_superuser(username="limit_admin", password="TestPass123!")
+        self.client.force_login(admin_user)
+        change_url = reverse("admin:incidents_dispatchsettings_change", args=[DispatchSettings.load().pk])
+        response = self.client.get(change_url)
+        self.assertContains(response, "Spam protection: anonymous emergency reports")
+        self.assertContains(response, 'name="anonymous_report_limit"')

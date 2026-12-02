@@ -102,6 +102,21 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.4-06 | Public map shows the change within 15 seconds | Auto + Manual | `test_nearby_data_returns_the_live_status`, `test_nearby_page_refreshes_itself_and_shows_people_inside`; then open Nearby centers, change the status on My centers in another tab and wait | Badge and count update without reloading | Pass (22 Nov, local): updated after 10.2 s, no reload |
 | TC-2.4-07 | Controls on a phone | Manual | Open My centers in device mode | Buttons at least 44 px; "12 / 40" on one line | ✏️ |
 
+## US-2.5 Flag low supplies
+
+Admins choose which supplies are critical and whether centers low on one are deprioritized or excluded (Django admin → Dispatch settings). Tests in `cooling_points/tests.py` and `incidents/tests.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-2.5-01 | Volunteer flags and clears low supplies; only the center's own amenities; owner only | Auto | `LowSuppliesTests`: `test_volunteer_can_flag_and_clear_low_supplies`, `test_only_amenities_the_center_offers_can_be_flagged`, `test_only_the_owner_can_flag_and_only_by_post` | Saved and cleared with a message; others 404 / 403 / 405 | Pass (local, 250 tests) |
+| TC-2.5-02 | My centers shows the flags; the Nearby listing marks low items unavailable | Auto | `test_my_centers_offers_the_centers_own_amenities`, `test_my_centers_shows_what_is_flagged`, `test_nearby_listing_marks_low_supplies_unavailable` | "Running low: Water"; Water struck through on Nearby | Pass (local) |
+| TC-2.5-03 | A center low on a critical supply is pinged last; non-critical flags change nothing; clearing restores priority | Auto | `LowSupplyRoutingTests`: `test_a_center_low_on_a_critical_supply_is_pinged_last`, `test_a_non_critical_flag_does_not_change_routing`, `test_deprioritized_centers_are_still_used_if_everyone_is_low`, `test_clearing_the_flag_restores_priority` | As described | Pass (local) |
+| TC-2.5-04 | "Excluded" never pings those centers; if nobody is left, the reporter is told to call | Auto | `test_exclude_never_pings_centers_low_on_a_critical_supply`, `test_exclude_with_nobody_left_tells_the_reporter_to_call` | Only unflagged centers pinged; "No cooling center is available right now" | Pass (local) |
+| TC-2.5-05 | Admin chooses the critical supplies and the rule; there is one settings record | Auto | `test_defaults_are_water_and_first_aid_deprioritized`, `test_admin_chooses_which_supplies_are_critical`, `test_settings_page_is_a_single_record_with_checkboxes` | Defaults Water + First aid, deprioritized; changes saved; no second record | Pass (local) |
+| TC-2.5-06 | Flag Water, see it on Nearby, then clear it | Manual | My centers → Running low → tick Water → Save; open Nearby centers; untick and save | Water struck through "(running low)", then back to normal | Pass (28 Nov, local) |
+| TC-2.5-07 | An amenity removed after it was flagged no longer counts as low | Auto | `test_removing_an_amenity_clears_its_flag`, `test_adding_the_amenity_back_does_not_bring_the_flag_back`, `test_a_stale_flag_is_ignored_even_before_an_edit`, `test_a_flag_for_an_amenity_the_center_no_longer_offers_is_ignored` | Flag cleared on save; not back when re-added; routing ignores it | Pass (local) |
+| TC-2.5-08 | Only approved centers can flag low supplies | Auto | `test_only_approved_centers_can_flag` | Pending / rejected: 404 and no "Running low?" form | Pass (local) |
+
 ## US-2.6 Find nearby centers
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
@@ -179,6 +194,61 @@ Tests in `incidents/tests.py`.
 | TC-4.2-06 | Workers get 403, guests must log in; pings are visible read-only in Django admin | Auto | `test_workers_get_403_and_guests_must_log_in`, `test_pings_show_in_django_admin_read_only` | 403 / login page; pings listed in the report | Pass (local) |
 | TC-4.2-07 | A new request appears on the volunteer's page within 15 seconds without clicking | Manual | Volunteer opens Emergency requests; someone sends a report; wait | The new request appears on its own | Pass (24 Nov, local) |
 
+## US-4.3 Accept a dispatch
+
+Tests in `incidents/test_accept.py`. Also covers the follow-ups decided on #29 and #30: the callback number, "Try again" and the new-request alert.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.3-01 | A waiting request offers both choices and Decline; accepting records the center, the choice and the time | Auto | `AcceptWithAChoiceTests`: `test_a_waiting_request_offers_both_choices_and_decline`, `test_accepting_records_the_center_the_choice_and_the_time`, `test_the_accepted_request_shows_the_choice`, `test_a_choice_is_required` | Report accepted with the center and response type; the ping's answer time saved; a missing or unknown choice changes nothing | Pass (local) |
+| TC-4.3-02 | Only the center's own volunteer can answer, by POST; workers 403, guests log in | Auto | `test_a_volunteer_can_only_answer_their_own_centers_requests`, `test_answers_must_be_posted`, `test_workers_get_403_and_guests_must_log_in`, `test_the_accepting_center_shows_in_django_admin` | 404 / 405 / 403 / login page; nothing changes | Pass (local) |
+| TC-4.3-03 | The first acceptance wins; the other centers see the request as taken, without the location | Auto | `FirstAcceptanceWinsTests`: all tests | Other pings marked taken; a second accept is refused with "Another center already accepted"; the report is locked while a center answers | Pass (local) |
+| TC-4.3-04 | The reporter's status page shows who accepted and what happens next, and checks every 10 seconds | Auto | `ReporterSeesTheUpdateTests`: all tests | "Help is coming", the team or the center's address and directions; the status code changes when a center answers; never cached | Pass (local) |
+| TC-4.3-05 | Declining marks the request declined; if every center declines, the reporter is told to call | Auto | `DeclineTests`: all tests | Declined, with a confirmation prompt; others can still accept; "No cooling center is available right now" | Pass (local) |
+| TC-4.3-06 | Optional callback number: checked, saved in one format, shown only to the centers asked to help and to admins | Auto | `CallbackNumberTests`: all tests | Saved as 03001234567; a wrong number is refused; not on the status page or to taken centers | Pass (local) |
+| TC-4.3-07 | "Try again" asks more centers about the same report, skipping centers already asked | Auto | `TryAgainTests`: all tests | Offered only when no center is left to answer; no second report; "Still no cooling center is available" if none | Pass (local) |
+| TC-4.3-08 | Volunteers get a new-request banner on their other pages | Auto | `NewRequestAlertTests`: all tests | Banner on My centers and Home for volunteers only; counts only requests still waiting | Pass (local) |
+| TC-4.3-09 | Accept a request and watch the reporter's page update | Manual | Phone (guest): send a report and keep the status page open. Laptop (volunteer): Emergency requests → "Send a team to the location" | Within 15 seconds the phone shows "Help is coming" without reloading | Not run yet |
+| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Not run yet |
+| TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Not run yet |
+
+## US-4.5 Resolve incident
+
+Tests in `incidents/test_resolve.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.5-01 | Resolving records the outcome, the time and the response time | Auto | `ResolveRecordsTheOutcomeTests`: `test_the_accepted_request_offers_resolve_with_the_outcomes`, `test_resolving_records_the_outcome_the_time_and_the_response_time`, `test_an_outcome_is_required` | Status Resolved; outcome and resolved time saved; response time = acceptance minus report time | Pass (local) |
+| TC-4.5-02 | Only the accepting center can resolve, once, by POST | Auto | `test_only_the_accepting_center_can_resolve`, `test_a_report_is_resolved_only_once`, `test_a_report_nobody_accepted_cannot_be_resolved`, `test_the_report_is_locked_while_it_is_resolved`, `test_must_be_posted_by_a_volunteer` | Other centers refused (404 for someone else's request); a second resolve changes nothing; 405 / 403 / login | Pass (local) |
+| TC-4.5-03 | Resolved reports leave the requests page and stay on record | Auto | `ResolvedLeavesTheListTests`: all tests | Gone from every center's list; record, pings, outcome and response time in Django admin; can't be deleted; reporter sees "Resolved" | Pass (local) |
+| TC-4.5-04 | Outcomes and severity logs are kept as data | Auto | `KeptAsDataTests`: all tests | Outcome stored as a fixed category; the report keeps its zone; severity log can't be deleted | Pass (local) |
+| TC-4.5-05 | Resolve from a phone | Manual | Volunteer accepts a request, then chooses an outcome and taps "Mark resolved / safe" | Request leaves the list; the reporter's page shows "Resolved" | Not run yet |
+
+## US-4.8 Archive incident
+
+Tests in `incidents/test_archive.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.8-01 | Admins archive a resolved or mistaken report after a confirmation prompt | Auto | `ArchiveWithAPromptTests`: all tests | Prompt shown (extra warning if still open or accepted); status Archived; nobody can accept or resolve it afterwards | Pass (local) |
+| TC-4.8-02 | Archived reports are hidden from the lists and kept on record | Auto | `ArchivedIsHiddenButKeptTests`: all tests | Not in the default Incidents list (shown under "Archived"), the requests pages or the new-request alert; row and pings kept; can't be deleted; reporter's page says it's closed | Pass (local) |
+| TC-4.8-03 | Only admins can archive | Auto | `OnlyAdminsTests`: all tests | 403 for workers and volunteers; guests log in; POST only; no Incidents link for other roles | Pass (local) |
+| TC-4.8-04 | Archive from the Incidents page | Manual | Admin → Incidents → Archive on a resolved report → OK | Report leaves the list and appears under "Archived" | Not run yet |
+
+## Spam limit for anonymous reports
+
+Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default 20 reports per 10 minutes).
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-SPAM-01 | Anonymous reports over the limit are blocked, with call buttons | Auto | `AnonymousReportLimitTests`: `test_anonymous_reports_over_the_limit_are_blocked_with_call_buttons` | HTTP 429, "Your report was not sent", Rescue 1122 link; no extra report saved | Pass (local, 257 tests) |
+| TC-SPAM-02 | Each network has its own limit | Auto | `test_each_network_has_its_own_limit` | A different network can still report | Pass (local) |
+| TC-SPAM-03 | Logged-in users and invalid forms don't count | Auto | `test_logged_in_users_are_never_limited`, `test_invalid_forms_do_not_use_up_the_limit` | All logged-in reports saved; failed forms don't use up the limit | Pass (local) |
+| TC-SPAM-04 | A limit of 0 turns it off; the counter resets after the window | Auto | `test_a_limit_of_zero_turns_it_off`, `test_the_counter_resets_when_the_window_ends` | Unlimited reports at 0; reporting works again after the window | Pass (local) |
+| TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
+| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run yet |
+| TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
+
 ## Confirm before critical actions
 
 | ID | Test case | Type | Steps / automated tests | Expected | Result |
@@ -197,6 +267,17 @@ Tests in `incidents/tests.py`.
 | TC-UI-01 | Every page uses the theme and Bootstrap | Auto | `BaseLayoutTests.test_pages_load_bootstrap_and_theme`, `FormStylingTests` | Styled pages and form errors | Pass (CI) |
 | TC-UI-02 | Sidebar for signed-in users only; current page marked | Auto | `test_guest_gets_no_sidebar_or_logout`, `test_signed_in_user_gets_sidebar_with_logout`, `test_current_page_is_marked_in_sidebar`, `test_top_bar_shows_name_and_role` | As described | Pass (CI) |
 | TC-UI-03 | Map tiles aren't blocked | Auto | `test_map_tiles_are_sent_the_site_address` | Referrer-Policy header set | Pass (CI) |
+
+## Light / dark mode
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-THEME-01 | Light by default; a toggle in the top bar (guests and signed-in users) and on the log-in and register pages | Auto | `ThemeToggleTests`: `test_light_is_the_default`, `test_toggle_is_in_the_top_bar_for_guests_and_signed_in_users`, `test_toggle_is_on_the_log_in_and_register_pages`, `test_toggle_is_an_accessible_toggle_button` | No dark theme until chosen; one "Dark mode" toggle button per page | Pass (local, 269 tests) |
+| TC-THEME-02 | The saved choice applies before the page draws; dark colors defined; emergency red unchanged; only map tiles darkened | Auto | `test_saved_choice_is_applied_before_the_stylesheets`, `ThemeStylesheetTests` (3 tests) | Head script before the CSS; dark block present; `--sc-emergency` not overridden; no filter on pins or zones | Pass (local) |
+| TC-THEME-03 | Switch to dark, open other pages and the log-in page, switch back | Manual | Press the moon; go to Report an emergency, Nearby centers and Log in; press the sun | Dark everywhere until switched back; light looks as before | Pass (1 Dec, local preview) |
+| TC-THEME-04 | The choice is remembered after reloading and logging out, with no flash of light | Manual | Choose dark, reload, log out, log in again | Stays dark; pages never flash white while loading | ✏️ |
+| TC-THEME-05 | Text contrast is at least 4.5:1 in both themes | Manual | Lighthouse accessibility audit on Home, Report an emergency, Nearby centers and My centers, once in each theme | No contrast failures | ✏️ |
+| TC-THEME-06 | On a phone: the toggle is easy to tap and the dark maps are readable | Manual | On the live site in a phone browser | 44 px button; dark map with readable streets; pins and zones keep their colors | ✏️ |
 
 ## Deployment smoke tests (live site)
 
