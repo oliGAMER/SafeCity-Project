@@ -1,7 +1,8 @@
+from math import isfinite
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from math import isfinite
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -9,7 +10,13 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.decorators import role_required
 
-from .alerts import check_in_for, find_alert_zone, nearest_open_center, response_rates as get_response_rates
+from .alerts import (
+    check_in_for,
+    find_alert_zone,
+    nearest_open_center,
+    recent_help_requests,
+    response_rates as get_response_rates,
+)
 from .forms import RiskZoneForm
 from .geo import find_overlaps
 from .models import CheckIn, RiskZone
@@ -195,6 +202,8 @@ def worker_alert(request):
                     "name": center.name,
                     "address": center.address,
                     "distance_km": round(km, 1),
+                    # Measured from the worker, or from the zone's center when only a work area is known.
+                    "distance_from": "you" if latitude is not None else "zone_center",
                     "latitude": float(center.latitude),
                     "longitude": float(center.longitude),
                 },
@@ -221,6 +230,11 @@ def respond_to_check_in(request, check_in_id):
 
 
 @role_required("admin")
+@require_GET
 def response_rates(request):
     rows, total = get_response_rates()
-    return render(request, "risk_zones/response_rates.html", {"rows": rows, "total": total})
+    return render(
+        request,
+        "risk_zones/response_rates.html",
+        {"rows": rows, "total": total, "help_requests": recent_help_requests()},
+    )

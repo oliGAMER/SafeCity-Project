@@ -34,6 +34,13 @@ def severity_for_heat_index(heat_index):
     return "none"
 
 
+def record_change(zone, old, new):
+    """Write the history row for a zone whose level went from `old` to `new` (with the current heat index)."""
+    return SeverityChange.objects.create(
+        zone=zone, old_severity=old, new_severity=new, heat_index=zone.latest_heat_index
+    )
+
+
 def apply_severity(zone):
     """Set the zone's severity from its latest heat index.
 
@@ -46,6 +53,4 @@ def apply_severity(zone):
         return None
     zone.current_severity = new
     zone.save(update_fields=["current_severity"])
-    return SeverityChange.objects.create(
-        zone=zone, old_severity=old, new_severity=new, heat_index=zone.latest_heat_index
-    )
+    return record_change(zone, old, new)

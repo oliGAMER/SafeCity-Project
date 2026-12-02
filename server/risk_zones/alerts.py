@@ -3,6 +3,7 @@ import re
 
 from core.geo import distance_km
 from cooling_points.models import CoolingCenter
+from django.db import transaction
 from django.db.models import Count, Q
 
 from .geo import zone_contains
@@ -58,16 +59,30 @@ def check_in_for(user, zone):
     """The worker's check-in for this zone's current severity episode, created on first sight.
 
     A worker is prompted once each time the zone reaches its current level (US-3.3 keeps
-    that history), not on every page load.
+    that history, including levels set by hand in Django admin), not on every page load.
+
+    The zone row is locked while we look and create, so two requests at the same moment
+    (say, two open tabs) take turns and the second one finds the first one's prompt.
     """
-    existing = CheckIn.objects.filter(user=user, zone=zone, severity=zone.current_severity)
-    latest_change = zone.severity_changes.filter(new_severity=zone.current_severity).first()
-    if latest_change:
-        existing = existing.filter(prompted_at__gte=latest_change.changed_at)
-    check_in = existing.first()
-    if check_in is None:
-        check_in = CheckIn.objects.create(user=user, zone=zone, severity=zone.current_severity)
+    with transaction.atomic():
+        zone = RiskZone.objects.select_for_update().get(pk=zone.pk)  # fresh copy, and the lock
+        existing = CheckIn.objects.filter(user=user, zone=zone, severity=zone.current_severity)
+        latest_change = zone.severity_changes.filter(new_severity=zone.current_severity).first()
+        if latest_change:
+            existing = existing.filter(prompted_at__gte=latest_change.changed_at)
+        check_in = existing.first()
+        if check_in is None:
+            check_in = CheckIn.objects.create(user=user, zone=zone, severity=zone.current_severity)
     return check_in
+
+
+def recent_help_requests(limit=10):
+    """The latest "I need help" answers, newest first, so admins can see who asked."""
+    return list(
+        CheckIn.objects.filter(response="help")
+        .select_related("user", "zone")
+        .order_by("-responded_at", "-id")[:limit]
+    )
 
 
 def response_rates():

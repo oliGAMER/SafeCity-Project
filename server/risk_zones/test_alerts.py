@@ -1,14 +1,23 @@
 from decimal import Decimal
+from unittest import mock
 
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from cooling_points.models import CoolingCenter
 
-from .alerts import check_in_for, find_alert_zone, nearest_open_center, response_rates, work_area_matches
+from .alerts import (
+    check_in_for,
+    find_alert_zone,
+    nearest_open_center,
+    recent_help_requests,
+    response_rates,
+    work_area_matches,
+)
 from .geo import zone_contains
-from .models import CheckIn, RiskZone
+from .models import CheckIn, RiskZone, SeverityChange
 from .severity import apply_severity
 
 LYARI = (24.86, 67.0)  # the test zone's center
@@ -148,6 +157,7 @@ class WorkerAlertViewTests(AlertTestBase):
         self.assertEqual(alert["zone"]["heat_index"], 44.1)
         self.assertEqual(alert["center"]["name"], "Near")
         self.assertEqual(alert["center"]["distance_km"], 0.6)
+        self.assertEqual(alert["center"]["distance_from"], "you")
         self.assertFalse(alert["check_in"]["answered"])
 
     def test_emergency_zone_alerts_too(self):
@@ -186,6 +196,17 @@ class WorkerAlertViewTests(AlertTestBase):
         self.assertEqual(alert["zone"]["name"], "Lyari")
         self.assertEqual(alert["center"]["name"], "Near")  # measured from the zone's center
         self.assertEqual(alert["center"]["distance_km"], 0.6)
+        self.assertEqual(alert["center"]["distance_from"], "zone_center")
+
+    def test_work_area_match_with_a_location_still_measures_from_the_worker(self):
+        make_zone(severity="emergency")
+        make_center(self.volunteer, "Near", "24.865000")
+        self.worker.work_area = "Lyari"
+        self.worker.save()
+        self.client.force_login(self.worker)
+        alert = self.client.post(self.url, {"latitude": 25.5, "longitude": 67.0}).json()["alert"]
+        self.assertEqual(alert["basis"], "work_area")
+        self.assertEqual(alert["center"]["distance_from"], "you")
 
     def test_no_location_and_no_work_area_means_no_banner(self):
         make_zone()
@@ -319,3 +340,128 @@ class ResponseRateTests(AlertTestBase):
         for user in (self.worker, self.volunteer):
             self.client.force_login(user)
             self.assertEqual(self.client.get(reverse("risk_zones:response_rates")).status_code, 403)
+
+
+class AdminSetSeverityTests(AlertTestBase):
+    """A severity set by hand in Django admin is logged like any other change."""
+
+    def setUp(self):
+        super().setUp()
+        self.zone = make_zone(severity="none", latest_heat_index=Decimal("44.00"))
+        self.model_admin = admin.site._registry[RiskZone]
+        self.request = type("Req", (), {"user": self.admin_user})()
+
+    def set_in_admin(self, severity):
+        self.zone.refresh_from_db()
+        self.zone.current_severity = severity
+        self.model_admin.save_model(self.request, self.zone, None, True)
+
+    def test_changing_severity_writes_a_history_row(self):
+        self.set_in_admin("warning")
+        change = SeverityChange.objects.get()
+        self.assertEqual((change.zone, change.old_severity, change.new_severity), (self.zone, "none", "warning"))
+        self.assertEqual(change.heat_index, Decimal("44.00"))
+
+    def test_saving_without_a_severity_change_writes_nothing(self):
+        self.set_in_admin("none")
+        self.assertEqual(SeverityChange.objects.count(), 0)
+
+    def test_a_zone_created_in_admin_with_a_level_is_logged_from_none(self):
+        zone = RiskZone(name="New", center_latitude=Decimal("25.1"), center_longitude=Decimal("67.1"),
+                        radius_meters=500, current_severity="emergency")
+        self.model_admin.save_model(self.request, zone, None, False)
+        change = SeverityChange.objects.get(zone=zone)
+        self.assertEqual((change.old_severity, change.new_severity), ("none", "emergency"))
+
+    def test_the_real_admin_form_logs_it_too(self):
+        self.client.force_login(User.objects.create_superuser(username="form_admin", password="TestPass123!"))
+        data = {
+            "name": "Lyari", "center_latitude": "24.860000", "center_longitude": "67.000000",
+            "radius_meters": "1000", "current_severity": "warning", "latest_heat_index": "44.00",
+            "latest_temperature": "", "latest_humidity": "", "weather_updated_at_0": "", "weather_updated_at_1": "",
+        }
+        response = self.client.post(reverse("admin:risk_zones_riskzone_change", args=[self.zone.pk]), data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(SeverityChange.objects.get().new_severity, "warning")
+
+    def test_workers_are_prompted_again_after_admin_cools_and_reheats_a_zone(self):
+        self.set_in_admin("warning")
+        first = self.ask().json()["alert"]["check_in"]
+        self.client.post(first["respond_url"], {"response": "ok"})
+
+        self.set_in_admin("none")
+        self.set_in_admin("warning")
+        second = self.ask().json()["alert"]["check_in"]
+
+        self.assertNotEqual(first["respond_url"], second["respond_url"])
+        self.assertFalse(second["answered"])
+        self.assertEqual(CheckIn.objects.count(), 2)
+
+
+User = get_user_model()
+
+
+class CheckInLockTests(AlertTestBase):
+
+    def test_the_zone_row_is_locked_while_a_prompt_is_looked_up_or_created(self):
+        zone = make_zone()
+        with mock.patch.object(RiskZone.objects, "select_for_update", wraps=RiskZone.objects.select_for_update) as lock:
+            check_in_for(self.worker, zone)
+        lock.assert_called_once_with()
+
+    def test_uses_the_zones_current_level_not_a_stale_copy(self):
+        stale = make_zone(severity="warning")
+        RiskZone.objects.filter(pk=stale.pk).update(current_severity="emergency")
+        self.assertEqual(check_in_for(self.worker, stale).severity, "emergency")
+
+    def test_repeat_calls_make_one_prompt(self):
+        zone = make_zone()
+        ids = {check_in_for(self.worker, zone).pk for _ in range(5)}
+        self.assertEqual(len(ids), 1)
+
+
+class HelpRequestListTests(AlertTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.zone = make_zone()
+        self.worker.phone = "0300-1234567"
+        self.worker.save()
+
+    def help_from(self, user):
+        check_in = CheckIn.objects.create(user=user, zone=self.zone, severity="warning")
+        check_in.record_response("help")
+        return check_in
+
+    def test_lists_only_help_answers_newest_first(self):
+        old = self.help_from(self.worker)
+        CheckIn.objects.create(user=self.other_worker, zone=self.zone, severity="warning").record_response("ok")
+        new = self.help_from(self.other_worker)
+        self.assertEqual([c.pk for c in recent_help_requests()], [new.pk, old.pk])
+
+    def test_limited_to_the_latest_ten(self):
+        for _ in range(12):
+            self.help_from(self.worker)
+        self.assertEqual(len(recent_help_requests()), 10)
+
+    def test_admin_sees_who_asked_with_their_phone(self):
+        self.help_from(self.worker)
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("risk_zones:response_rates"))
+        self.assertContains(response, "alert_worker")
+        self.assertContains(response, 'href="tel:0300-1234567"')
+        self.assertContains(response, "Lyari")
+
+    def test_a_deleted_account_still_shows_the_request(self):
+        check_in = CheckIn.objects.create(user=None, zone=self.zone, severity="warning")
+        check_in.record_response("help")
+        self.client.force_login(self.admin_user)
+        self.assertContains(self.client.get(reverse("risk_zones:response_rates")), "Deleted account")
+
+    def test_no_help_section_when_nobody_asked(self):
+        self.client.force_login(self.admin_user)
+        self.assertNotContains(self.client.get(reverse("risk_zones:response_rates")), "I need help")
+
+    def test_rates_page_only_allows_get(self):
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.post(reverse("risk_zones:response_rates")).status_code, 405)

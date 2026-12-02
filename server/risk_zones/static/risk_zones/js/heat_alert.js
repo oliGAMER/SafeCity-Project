@@ -2,13 +2,19 @@
 // Asks the browser for the worker's location and sends it to the server, which also knows
 // the worker's saved work area. If location is unavailable or refused, the server still
 // checks the work area. The banner appears when a Warning or Emergency zone covers the worker.
-// Checks again every minute. Without JavaScript the home page simply shows no banner.
+// Checks again every minute, but only rebuilds the banner when something in it changed, so
+// screen readers don't re-announce it and a half-finished action isn't wiped.
+// Without JavaScript the home page simply shows no banner.
 (function () {
     const box = document.getElementById("heat-alert");
     if (!box || !window.fetch) return;
 
     const REFRESH_MS = 60000;
     const csrf = box.dataset.csrf;
+    const helpUrl = box.dataset.helpUrl || "";   // the Report an emergency form (US-4.1)
+
+    let shown = null;          // key of what the box shows now: an alert, "hint", or null (empty)
+    let distanceNode = null;   // the distance text, refreshed in place as the worker moves
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -41,44 +47,104 @@
         });
     }
 
+    function goToHelp() {
+        window.location.assign(helpUrl);
+    }
+
+    // Everything that should make the banner rebuild. The distance is left out on purpose:
+    // it drifts as the worker moves and is updated in place instead.
+    function keyOf(alert) {
+        const center = alert.center
+            ? [alert.center.name, alert.center.latitude, alert.center.longitude, alert.center.distance_from]
+            : null;
+        return JSON.stringify([
+            alert.zone.id, alert.zone.name, alert.zone.severity, alert.zone.heat_index, alert.basis,
+            center, alert.check_in.answered, alert.check_in.response,
+        ]);
+    }
+
+    function distanceText(center) {
+        return center.distance_from === "zone_center"
+            ? ", about " + center.distance_km + " km from the zone\u2019s center. "
+            : ", " + center.distance_km + " km away. ";
+    }
+
     function checkInArea(alert) {
         const area = el("div", "mt-3");
         const checkIn = alert.check_in;
         if (checkIn.answered) {
-            area.appendChild(el("p", "mb-0", checkIn.response === "help"
-                ? "You asked for help. Call Rescue 1122 or Edhi 115 below if you still need it."
-                : "You checked in: you\u2019re OK. Keep drinking water."));
+            if (checkIn.response === "help") {
+                const note = el("p", "mb-0", "You asked for help. If you still need it, ");
+                if (helpUrl) {
+                    const link = el("a", "alert-link", "report an emergency");
+                    link.href = helpUrl;
+                    note.appendChild(link);
+                    note.appendChild(document.createTextNode(" or call Rescue 1122 or Edhi 115 below."));
+                } else {
+                    note.appendChild(document.createTextNode("call Rescue 1122 or Edhi 115 below."));
+                }
+                area.appendChild(note);
+            } else {
+                area.appendChild(el("p", "mb-0", "You checked in: you\u2019re OK. Keep drinking water."));
+            }
             return area;
         }
         area.appendChild(el("p", "fw-semibold mb-2", "Are you OK?"));
         const buttons = el("div", "d-grid gap-2 d-sm-flex");
-        [["ok", "I\u2019m OK", "btn btn-primary"], ["help", "I need help", "btn btn-emergency"]].forEach(function (option) {
-            const button = el("button", option[2], option[1]);
-            button.type = "button";
-            button.addEventListener("click", function () {
-                buttons.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-                post(checkIn.respond_url, { response: option[0] }).then(function () {
-                    checkIn.answered = true;
-                    checkIn.response = option[0];
-                    render(alert);
-                    if (option[0] === "help") {
-                        const emergency = document.getElementById("emergency-title");
-                        if (emergency) emergency.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }
-                }).catch(function () {
-                    buttons.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
-                    area.appendChild(el("p", "text-danger mt-2 mb-0", "Could not save your answer. Try again."));
-                });
+        const setDisabled = function (disabled) {
+            buttons.querySelectorAll("button").forEach(function (b) { b.disabled = disabled; });
+        };
+
+        const ok = el("button", "btn btn-primary", "I\u2019m OK");
+        ok.type = "button";
+        ok.addEventListener("click", function () {
+            setDisabled(true);
+            post(checkIn.respond_url, { response: "ok" }).then(function () {
+                checkIn.answered = true;
+                checkIn.response = "ok";
+                render(alert);
+            }).catch(function () {
+                setDisabled(false);
+                area.appendChild(el("p", "text-danger mt-2 mb-0", "Could not save your answer. Try again."));
             });
-            buttons.appendChild(button);
         });
+
+        const help = el("button", "btn btn-emergency", "I need help");
+        help.type = "button";
+        help.addEventListener("click", function () {
+            setDisabled(true);
+            // Someone asking for help must never be stuck on a failed save: log it if we can,
+            // then open the emergency report form either way.
+            post(checkIn.respond_url, { response: "help" }).then(
+                function () { checkIn.answered = true; checkIn.response = "help"; },
+                function () {}
+            ).then(function () {
+                if (helpUrl) { goToHelp(); return; }
+                render(alert);
+                const emergency = document.getElementById("emergency-title");
+                if (emergency) emergency.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+        });
+
+        buttons.appendChild(ok);
+        buttons.appendChild(help);
         area.appendChild(buttons);
+        if (helpUrl) {
+            area.appendChild(el("p", "form-text mb-0 mt-2",
+                "\u201cI need help\u201d takes you to the emergency report form."));
+        }
         return area;
     }
 
     function render(alert) {
+        const key = keyOf(alert);
+        if (key === shown) {
+            if (distanceNode && alert.center) distanceNode.nodeValue = distanceText(alert.center);
+            return;   // nothing changed: leave the banner alone
+        }
+        shown = key;
+        distanceNode = null;
         box.replaceChildren();
-        if (!alert) { box.hidden = true; return; }
 
         const emergency = alert.zone.severity === "emergency";
         // .alert is a flex row in the theme: icon, then one column holding the content.
@@ -102,9 +168,11 @@
 
         const near = el("p", "mb-0");
         if (alert.center) {
-            near.appendChild(document.createTextNode("Nearest open cooling center: "));
+            near.appendChild(document.createTextNode(alert.center.distance_from === "zone_center"
+                ? "Nearest open cooling center to this zone: " : "Nearest open cooling center: "));
             near.appendChild(el("strong", "", alert.center.name));
-            near.appendChild(document.createTextNode(", " + alert.center.distance_km + " km away. "));
+            distanceNode = document.createTextNode(distanceText(alert.center));
+            near.appendChild(distanceNode);
             const directions = el("a", "alert-link", "Get directions");
             directions.href = "https://www.google.com/maps/dir/?api=1&destination="
                 + alert.center.latitude + "," + alert.center.longitude;
@@ -121,10 +189,20 @@
         box.hidden = false;
     }
 
+    function clear() {
+        if (shown === null) return;
+        shown = null;
+        distanceNode = null;
+        box.replaceChildren();
+        box.hidden = true;
+    }
+
     function showHint() {
-        const hint = el("p", "form-text mb-0",
-            "Allow location access to see heat warnings for where you are. Warnings for your saved work area still appear.");
-        box.replaceChildren(hint);
+        if (shown === "hint") return;
+        shown = "hint";
+        distanceNode = null;
+        box.replaceChildren(el("p", "form-text mb-0",
+            "Allow location access to see heat warnings for where you are. Warnings for your saved work area still appear."));
         box.hidden = false;
     }
 
@@ -136,8 +214,9 @@
             const fields = where.latitude === undefined ? {} : where;
             return post(box.dataset.checkUrl, fields);
         }).then(function (data) {
-            render(data.alert);
-            if (!data.alert && denied) showHint();
+            if (data.alert) render(data.alert);
+            else if (denied) showHint();
+            else clear();
         }).catch(function () {
             // Network hiccup: keep showing whatever was there and try again next time.
         });

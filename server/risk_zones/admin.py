@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.db import transaction
 
 from .models import CheckIn, RiskZone, SeverityChange
+from .severity import record_change
 
 
 @admin.register(RiskZone)
@@ -8,6 +10,16 @@ class RiskZoneAdmin(admin.ModelAdmin):
     list_display = ("name", "radius_meters", "current_severity", "latest_heat_index", "is_archived")
     list_filter = ("current_severity", "is_archived")
     search_fields = ("name",)
+
+    def save_model(self, request, obj, form, change):
+        """Log a severity set by hand here, so history and check-in prompts see it like any other change."""
+        previous = "none"  # a zone made in admin starts from the default level
+        if change:
+            previous = RiskZone.objects.filter(pk=obj.pk).values_list("current_severity", flat=True).first() or "none"
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)
+            if obj.current_severity != previous:
+                record_change(obj, previous, obj.current_severity)
 
     def has_delete_permission(self, request, obj=None):
         # Zones are archived, never deleted (US-3.1), so their history stays.

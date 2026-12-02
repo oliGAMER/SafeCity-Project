@@ -118,7 +118,8 @@
     </ul>
     {% else %}
     <div id="heat-alert" class="sc-page-narrow mb-3" hidden
-         data-check-url="{% url 'risk_zones:worker_alert' %}" data-csrf="{{ csrf_token }}"></div>
+         data-check-url="{% url 'risk_zones:worker_alert' %}" data-csrf="{{ csrf_token }}"
+         data-help-url="{% url 'incidents:report_emergency' %}"></div>
     <ul class="sc-action-list sc-page-narrow">
         <li>
             <a class="sc-action" href="{% url 'cooling_points:nearby_cooling_centers' %}">

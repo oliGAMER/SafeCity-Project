@@ -119,6 +119,7 @@ class HeatAlertHomeTests(TestCase):
                 if expected:
                     self.assertContains(response, 'id="heat-alert"')
                     self.assertContains(response, reverse("risk_zones:worker_alert"))
+                    self.assertContains(response, f'data-help-url="{reverse("incidents:report_emergency")}"')
                     self.assertContains(response, "risk_zones/js/heat_alert.js")
                 else:
                     self.assertNotContains(response, 'id="heat-alert"')
