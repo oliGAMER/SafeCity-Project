@@ -52,10 +52,12 @@
                         <td>{{ report.get_outcome_display|default:"—" }}</td>
                         <td>
                             {% if report.status != "archived" %}
-                            <form method="post" action="{% url 'incidents:archive_incident' report.pk %}"
-                                  onsubmit="return confirm('Archive report #{{ report.pk }}? It will be hidden from the lists and the requests pages, but kept on record.{% if report.status == "open" or report.status == "accepted" %} It is still {{ report.get_status_display|lower }}, so only archive it if it was a mistake.{% endif %}');">
+                            <form method="post" action="{% url 'incidents:archive_incident' report.pk %}">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Archive report #{{ report.pk }}?"
+                                        data-confirm-body="It will be hidden from the lists and the requests pages, but kept on record.{% if report.status == "open" or report.status == "accepted" %} It is still {{ report.get_status_display|lower }}, so only archive it if it was a mistake.{% endif %}"
+                                        data-confirm-ok="Archive report" data-confirm-danger>
                                     Archive<span class="visually-hidden"> report #{{ report.pk }}</span>
                                 </button>
                             </form>
@@ -87,4 +89,8 @@
         </div>
     {% endif %}
     </div>
+{% endblock %}
+
+{% block extra_js %}
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

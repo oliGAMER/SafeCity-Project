@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cooling_points.models import CoolingCenter
+from core.test_utils import confirm_button
 
 from .dispatch import route_incident
 from .models import DispatchPing, IncidentReport
@@ -259,7 +260,9 @@ class DeclineTests(DispatchTestBase):
 
     def test_decline_asks_first(self):
         response = self.requests_page("Korangi")
-        self.assertContains(response, f"return confirm('Decline report #{self.report.pk}?")
+        button = confirm_button(response, f"Decline report #{self.report.pk}?")
+        self.assertEqual(button["data-confirm-body"], "The other centers can still accept it.")
+        self.assertEqual(button["data-confirm-ok"], "Decline request")
 
     def test_a_declined_request_shows_as_declined_without_the_location(self):
         self.decline("Korangi")

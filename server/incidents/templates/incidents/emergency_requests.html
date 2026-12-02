@@ -67,10 +67,12 @@
                                 </button>
                             </div>
                         </form>
-                        <form method="post" action="{% url 'incidents:decline_request' ping.id %}" class="mt-2"
-                              onsubmit="return confirm('Decline report #{{ incident.pk }}? The other centers can still accept it.');">
+                        <form method="post" action="{% url 'incidents:decline_request' ping.id %}" class="mt-2">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                    data-confirm="Decline report #{{ incident.pk }}?"
+                                    data-confirm-body="The other centers can still accept it."
+                                    data-confirm-ok="Decline request" data-confirm-danger>
                                 Decline<span class="visually-hidden"> report #{{ incident.pk }}</span>
                             </button>
                         </form>
@@ -117,4 +119,5 @@
 
 {% block extra_js %}
     <script src="{% static 'incidents/js/requests_refresh.js' %}"></script>
+    {% include "core/partials/confirm_dialog.html" %}
 {% endblock %}

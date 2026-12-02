@@ -259,6 +259,7 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-CONF-04 | Zones: Archive (list and Edit) and Save ask first; Create doesn't | Auto | `ZoneConfirmationTests` (3 tests) | As described | Pass (local) |
 | TC-CONF-05 | Use each dialog in the browser | Manual | Archive, Closed, Save (after moving the pin, and again after a failed save), Approve, Reject (empty and with a reason), Archive zone; press Cancel or Esc once, then confirm | Cancel and Esc change nothing; confirming does the action; Reject without a reason points to the reason box; the re-approval warning shows after moving the pin | Pass (1 Dec, local preview) |
 | TC-CONF-06 | The dialog on a phone, with only a keyboard, and in dark mode | Manual | On a phone browser; then Tab / Enter / Esc on a laptop; then in dark mode (after the light/dark PR is merged) | Easy to tap; Enter on the opened dialog cancels; readable in both themes | ✏️ |
+| TC-CONF-07 | Emergency requests: Decline, and Incidents: Archive report use the same dialog | Auto | `test_decline_asks_first` (incidents/test_accept.py), `test_the_incident_list_offers_archive_with_a_prompt` (incidents/test_archive.py) | Title, message and red button; an open or accepted report warns to archive only by mistake | Pass (local) |
 
 ## Layout and navigation
 
