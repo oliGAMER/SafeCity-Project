@@ -192,6 +192,6 @@ Settings come from environment variables on Render (listed in `server/.env.examp
 
 - **Render's free plan sleeps** when idle, so the first request takes about a minute.
 - **The spam counter lives in each server process's memory,** so with several Gunicorn workers the real limit is higher, and it resets when the app restarts or sleeps.
-- **Render's servers can't reach Open-Meteo,** so the admin's Refresh weather button fails on the live site; the hourly GitHub job works around it.
+- **Refresh weather depends on Render reaching Open-Meteo.** It failed on 18 Nov because Render couldn't reach it, and worked again on 2 Dec. The hourly GitHub job doesn't depend on Render either way.
 - **Migrations are run by hand** after a deploy.
 - **No email provider is confirmed,** so password-reset emails may only reach the server log.

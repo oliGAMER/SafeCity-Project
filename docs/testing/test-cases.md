@@ -8,7 +8,6 @@ See [test-plan.md](test-plan.md) for the approach.
 - **Pass (CI)**: passed in GitHub Actions on `develop` (MySQL 8): 192 tests on 18 Nov 2026 (Sprint 1), 516 tests on 2 Dec 2026 (Sprint 2, after the Urdu toggle and hourly weather were merged).
 - **Pass (date)**: run by hand on that date.
 - **Pass (local)**: run by hand in a local copy of `develop` with sample data. "Phone-size" means Chrome's phone view (375 × 812), not a real phone.
-- **Not run (live)**: needs the live site. Sprint 2 has been live since 2 Dec (release PRs #42 and #44); these are the next to run.
 - **✏️**: not run yet. Run it, then write Pass or Fail with the date and who ran it.
 
 Test files (all under `server/`): `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `incidents/tests.py`, `incidents/test_accept.py`, `incidents/test_resolve.py`, `incidents/test_archive.py`, `incidents/test_urdu.py`, `risk_zones/tests.py`, `risk_zones/test_weather.py`, `risk_zones/test_severity.py`, `risk_zones/test_alerts.py`, `risk_zones/test_history.py`.
@@ -129,7 +128,7 @@ Admins choose which supplies are critical and whether centers low on one are dep
 | TC-2.6-04 | Guests and workers can open it; linked from home and sidebar | Auto | `test_guests_can_open_the_page`, `test_workers_can_open_the_page`, `test_signed_in_sidebar_links_here`, `test_worker_and_guest_home_pages_link_here` | 200; links present | Pass (CI) |
 | TC-2.6-05 | Tap the map to move the pin | Manual | With 5 approved centers, tap the map near one center | Page reloads with that center first | Pass (17 Nov, local, desktop) |
 | TC-2.6-06 | Map and list on a phone | Manual | Open the page in device mode | Map above the list; text and buttons readable | Pass (17 Nov, local) |
-| TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | Not run: needs a real phone that shares its location (the test browser can't) |
+| TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | Pass (2 Dec, live, on a real phone; Omar and Junaid) |
 
 ## US-2.3 Re-approval after edits
 
@@ -164,7 +163,7 @@ Changing the name, address or map pin of an approved center sends it back to an 
 | TC-3.2-03 | Failed fetch is logged and the last reading kept | Auto | `test_network_failure_raises_weather_error`, `test_garbage_response_raises_weather_error`, `test_missing_fields_raise_weather_error`, `test_unrealistic_reading_is_rejected`, `test_failure_keeps_the_last_reading`, `test_failed_refresh_is_logged_and_keeps_the_last_reading` | Old reading stays; error logged | Pass (CI) |
 | TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
 | TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
-| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed. Not re-run on the live site yet. Since 2 Dec the weather is fetched by a GitHub job instead (TC-3.2-07), which reaches Open-Meteo from outside Render |
+| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | Pass (2 Dec, live, Omar and Junaid): Refresh weather showed a new reading straight away. On 18 Nov it failed ("Could not reach the weather service") because Render couldn't reach Open-Meteo |
 | TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | **Partly** (2 Dec, live): Omar ran it by hand on `main` at 20:39; green, "Weather updated for 3 zone(s), 0 failed". The runs on its own each hour are not checked yet |
 
 ## US-3.3 Auto-update severity
@@ -214,7 +213,7 @@ Tests in `incidents/tests.py`.
 | TC-4.1-04 | The report records the risk zone its pin falls in | Auto | `test_report_is_linked_to_the_zone_it_falls_in` | Smallest active zone containing the pin | Pass (local) |
 | TC-4.1-05 | Confirmation shows the report number and the disclaimer; its address can't be guessed | Auto | `test_confirmation_shows_the_number_and_the_disclaimer`, `test_confirmation_address_uses_a_random_code`, `test_unknown_code_is_not_found`, `test_report_button_on_home_but_not_after_reporting`, `test_note_is_escaped`, `test_confirmation_does_not_show_the_pin` | Number and disclaimer shown; `/incidents/<number>/` is 404; note escaped; no pin shown | Pass (local) |
 | TC-4.1-06 | Report in 3 taps as a guest | Manual | Home → Report an emergency → tap the map → tap a status → Send report | Confirmation page with the report number | Pass (24 Nov, local) |
-| TC-4.1-07 | Report on a phone with "Use my location" | Manual | On the live site (HTTPS) in a phone browser | Pin placed at your location; report sent | Not run: needs a real phone that shares its location (the test browser can't) |
+| TC-4.1-07 | Report on a phone with "Use my location" | Manual | On the live site (HTTPS) in a phone browser | Pin placed at your location; report sent | Pass (2 Dec, live, on a real phone; Omar and Junaid) |
 | TC-4.1-08 | Reports are view-only in Django admin: no adding, editing or deleting | Auto | `test_admin_is_view_only`, `test_incidents_cannot_be_deleted_in_django_admin` | Add and delete 403; change page has no Save; a POST changes nothing | Pass (local) |
 
 ## US-4.2 Auto-route to nearest centers
@@ -246,7 +245,7 @@ Tests in `incidents/test_accept.py`. Also covers the follow-ups decided on #29 a
 | TC-4.3-07 | "Try again" asks more centers about the same report, skipping centers already asked | Auto | `TryAgainTests`: all tests | Offered only when no center is left to answer; no second report; "Still no cooling center is available" if none | Pass (local) |
 | TC-4.3-08 | Volunteers get a new-request banner on their other pages | Auto | `NewRequestAlertTests`: all tests | Banner on My centers and Home for volunteers only; counts only requests still waiting | Pass (local) |
 | TC-4.3-09 | Accept a request and watch the reporter's page update | Manual | Phone (guest): send a report and keep the status page open. Laptop (volunteer): Emergency requests → "Send a team to the location" | Within 15 seconds the phone shows "Help is coming" without reloading | Pass (2 Dec, local): the volunteer accepted; the reporter's page showed "Help is coming" by itself about 10 s later |
-| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Partly (2 Dec, local SQLite): only one acceptance was recorded and the other pings were marked taken, but the second center got a server error ("database is locked", which only happens on SQLite). Re-run on the live MySQL database next |
+| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Pass (2 Dec, live MySQL, Omar and Junaid): one volunteer got it, the other saw "Another center already accepted". The server error seen locally on 2 Dec ("database is locked") only happens on SQLite |
 | TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Pass (2 Dec, local): the count went 2 → 4 within 10 s, without reloading |
 
 ## US-4.5 Resolve incident
@@ -283,7 +282,7 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-SPAM-03 | Logged-in users and invalid forms don't count | Auto | `test_logged_in_users_are_never_limited`, `test_invalid_forms_do_not_use_up_the_limit` | All logged-in reports saved; failed forms don't use up the limit | Pass (local) |
 | TC-SPAM-04 | A limit of 0 turns it off; the counter resets after the window | Auto | `test_a_limit_of_zero_turns_it_off`, `test_the_counter_resets_when_the_window_ends` | Unlimited reports at 0; reporting works again after the window | Pass (local) |
 | TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
-| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run (live) |
+| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Pass (2 Dec, live, Omar and Junaid) |
 | TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
 
 ## Urdu / English toggle (report screens)
@@ -329,29 +328,29 @@ Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: R
 | TC-THEME-02 | The saved choice applies before the page draws; dark colors defined; emergency red unchanged; only map tiles darkened | Auto | `test_saved_choice_is_applied_before_the_stylesheets`, `ThemeStylesheetTests` (3 tests) | Head script before the CSS; dark block present; `--sc-emergency` not overridden; no filter on pins or zones | Pass (local) |
 | TC-THEME-03 | Switch to dark, open other pages and the log-in page, switch back | Manual | Press the moon; go to Report an emergency, Nearby centers and Log in; press the sun | Dark everywhere until switched back; light looks as before | Pass (1 Dec, local preview) |
 | TC-THEME-04 | The choice is remembered after reloading and logging out, with no flash of light | Manual | Choose dark, reload, log out, log in again | Stays dark; pages never flash white while loading | Pass (2 Dec, local): dark stays after reloading and logging out; the theme is set in `<head>` before the page draws |
-| TC-THEME-05 | Text contrast is at least 4.5:1 in both themes | Manual | Lighthouse accessibility audit on Home, Report an emergency, Nearby centers and My centers, once in each theme | No contrast failures | **Fail** (2 Dec, local): 10 pages measured in both themes; everything is at least 4.5:1 except the red "(running low)" label on Nearby centers (4.33:1 light, 4.36:1 dark). See "Bugs found" below |
+| TC-THEME-05 | Text contrast is at least 4.5:1 in both themes | Manual | Lighthouse accessibility audit on Home, Report an emergency, Nearby centers and My centers, once in each theme | No contrast failures | Pass (2 Dec, local, after the fix): the red "(running low)" label on Nearby centers re-measured at 6.19:1 light and 7.14:1 dark; the rest of the 10 pages were already at least 4.5:1. The first run that day failed on this label (4.33:1 light, 4.36:1 dark). See "Bugs found" below |
 | TC-THEME-06 | On a phone: the toggle is easy to tap and the dark maps are readable | Manual | On the live site in a phone browser | 44 px button; dark map with readable streets; pins and zones keep their colors | Pass (2 Dec, local, phone-size): the toggle is 44 × 44 px; the dark map is readable (tiles darkened, pins visible) |
 
 ## Bugs found by the Sprint 2 manual tests (2 Dec)
 
 | Bug | Found by | Effect | Next step |
 |---|---|---|---|
-| The red "(running low)" label on Nearby centers is below the contrast minimum (4.33:1 light, 4.36:1 dark; needs 4.5:1) | TC-THEME-05 | Slightly hard to read for people with low vision | Use the darker red already used for other warnings |
+| The red "(running low)" label on Nearby centers is below the contrast minimum (4.33:1 light, 4.36:1 dark; needs 4.5:1) | TC-THEME-05 | Slightly hard to read for people with low vision | Fixed on 2 Dec: red text now uses the site's own red (`--sc-danger`), and TC-THEME-05 passes |
 | The volunteers' red new-request bar shows empty on the Emergency requests page, and for about a second on other pages after loading | TC-4.5-05 | An empty red bar with only a bell and "Open requests" | Its `d-flex` class overrides the `hidden` attribute; hide it when `hidden` is set |
-| Two centers pressing Accept at the same instant: the second gets a server error locally | TC-4.3-10 | Local SQLite only ("database is locked"); the right center still wins | Re-check on the live MySQL database |
+| Two centers pressing Accept at the same instant: the second gets a server error locally | TC-4.3-10 | Local SQLite only ("database is locked"); the right center still wins | Passed on the live MySQL database on 2 Dec (TC-4.3-10): SQLite only |
 
 ## Deployment smoke tests (live site)
 
 https://safecity-yvcu.onrender.com/
 
-Run on 18 Nov for Sprint 1. Sprint 2 reached the live site on 2 Dec (#42, #44). A quick check that evening without logging in: the theme and Urdu buttons and the report page are live, the nearby-centers data shows live status and occupancy, and a made-up report link answers "not found" rather than a server error, so the Sprint 2 tables are in the live database. The full run below, with DEP-07 now covering the hourly weather and the emergency flow, is next.
+Run on 18 Nov for Sprint 1, and again on 2 Dec after the Sprint 2 release (#42, #44) by Omar and Junaid: all 7 pass.
 
 | ID | Test case | Steps | Expected | Result |
 |---|---|---|---|---|
-| DEP-01 | Main pages load | Open /, /accounts/login/, /accounts/register/, /cooling-points/nearby/, /admin/login/ | All load (200) | Pass (18 Nov) |
-| DEP-02 | HTTPS only | Open http://safecity-yvcu.onrender.com/ | Redirects to https:// | Pass (18 Nov) |
-| DEP-03 | Debug mode is off | Open a page that doesn't exist | Plain 404, no Django debug page | Pass (18 Nov) |
-| DEP-04 | Static files and map tiles load | Open Nearby centers | Styled page; map shows Karachi | Pass (18 Nov) |
-| DEP-05 | Protected pages need login | Open /risk-zones/ as a guest | Sent to the login page | Pass (18 Nov) |
-| DEP-06 | Admin account works | Log in as admin on the live site | Pending centers and Risk zones in the sidebar | Pass (18 Nov) |
-| DEP-07 | Demo flow | Register a center as a volunteer → admin approves → it shows on Nearby centers → admin creates a zone → Refresh weather | Each step works | **Fail** at the weather step (18 Nov): registration, approval and Nearby centers work; Refresh weather fails as in TC-3.2-06 |
+| DEP-01 | Main pages load | Open /, /accounts/login/, /accounts/register/, /cooling-points/nearby/, /admin/login/ | All load (200) | Pass (18 Nov; 2 Dec after the Sprint 2 release, Omar and Junaid) |
+| DEP-02 | HTTPS only | Open http://safecity-yvcu.onrender.com/ | Redirects to https:// | Pass (18 Nov; 2 Dec after the Sprint 2 release, Omar and Junaid) |
+| DEP-03 | Debug mode is off | Open a page that doesn't exist | Plain 404, no Django debug page | Pass (18 Nov; 2 Dec after the Sprint 2 release, Omar and Junaid) |
+| DEP-04 | Static files and map tiles load | Open Nearby centers | Styled page; map shows Karachi | Pass (18 Nov; 2 Dec after the Sprint 2 release, Omar and Junaid) |
+| DEP-05 | Protected pages need login | Open /risk-zones/ as a guest | Sent to the login page | Pass (18 Nov; 2 Dec after the Sprint 2 release, Omar and Junaid) |
+| DEP-06 | Admin account works | Log in as admin on the live site | Pending centers and Risk zones in the sidebar | Pass (18 Nov; 2 Dec after the Sprint 2 release, Omar and Junaid) |
+| DEP-07 | Demo flow | Register a center as a volunteer → admin approves → it shows on Nearby centers → admin creates a zone → Refresh weather | Each step works | Pass (2 Dec, Omar and Junaid): every step, including Refresh weather. On 18 Nov it failed at the weather step (see TC-3.2-06) |

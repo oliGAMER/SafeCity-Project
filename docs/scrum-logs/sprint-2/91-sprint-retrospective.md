@@ -18,7 +18,7 @@
 - **When each member started.** Ahmad from 22 Nov (#27). Omar took his stories on 24 Nov (Trello, 22:02) and pushed them on 2 Dec. Junaid asked for work on 24 Nov (WhatsApp, 22:34) and started on 29 Nov.
 - **Trello.** Owners were set at planning. Cards moved through In Progress and In Review with PR links, and decisions were written on the cards (re-approval, low supplies, spam limit). Some cards skipped In Progress (US-3.3, US-3.4, US-4.3, US-4.5, US-4.8).
 - **Quality.** All 48 CI runs up to the Sprint 2 release passed. Tests grew from 192 to 516, and test cases from 61 to 158.
-- **Live site.** Sprint 2 was released to `main` on the last evening ([#42](https://github.com/oliGAMER/SafeCity-Project/pull/42) at 18:55; [#44](https://github.com/oliGAMER/SafeCity-Project/pull/44), with the Urdu toggle and hourly weather, at 20:14), and the live site serves it. The hourly weather job ran on `main` at 20:39 and updated all 3 live zones. The live smoke tests (DEP-01 to DEP-07) still have to be run before the demo.
+- **Live site.** Sprint 2 was released to `main` on the last evening ([#42](https://github.com/oliGAMER/SafeCity-Project/pull/42) at 18:55; [#44](https://github.com/oliGAMER/SafeCity-Project/pull/44), with the Urdu toggle and hourly weather, at 20:14), and the live site serves it. The hourly weather job ran on `main` at 20:39 and updated all 3 live zones. Omar and Junaid ran the live smoke tests (DEP-01 to DEP-07) that night, and all passed.
 
 ## Problems the team raised during the sprint
 
