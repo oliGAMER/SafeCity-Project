@@ -1,15 +1,17 @@
-# SafeCity Test Cases: Sprint 1
+# SafeCity Test Cases: Sprints 1 and 2
 
 See [test-plan.md](test-plan.md) for the approach.
 
 **Types:** **Auto** = automated Django test (file and test names given). **Manual** = run by hand in Chrome on desktop and in device mode (phone).
 
 **Results:**
-- **Pass (CI)**: passed in GitHub Actions on `develop`, 18 Nov 2026 (192 tests, MySQL 8).
+- **Pass (CI)**: passed in GitHub Actions on `develop` (MySQL 8): 192 tests on 18 Nov 2026 (Sprint 1), 516 tests on 2 Dec 2026 (Sprint 2, after the Urdu toggle and hourly weather were merged).
 - **Pass (date)**: run by hand on that date.
+- **Pass (local)**: run by hand in a local copy of `develop` with sample data. "Phone-size" means Chrome's phone view (375 × 812), not a real phone.
+- **Not run (live)**: needs the live site. Sprint 2 has been live since 2 Dec (release PRs #42 and #44); these are the next to run.
 - **✏️**: not run yet. Run it, then write Pass or Fail with the date and who ran it.
 
-Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `risk_zones/tests.py`, `risk_zones/test_weather.py` (all under `server/`).
+Test files (all under `server/`): `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `incidents/tests.py`, `incidents/test_accept.py`, `incidents/test_resolve.py`, `incidents/test_archive.py`, `incidents/test_urdu.py`, `risk_zones/tests.py`, `risk_zones/test_weather.py`, `risk_zones/test_severity.py`, `risk_zones/test_alerts.py`, `risk_zones/test_history.py`.
 
 ---
 
@@ -23,7 +25,7 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-1.1-04 | Phone must be a Pakistani mobile; +92 stored as 03… | Auto | `test_phone_must_be_a_pakistani_mobile`, `test_phone_with_country_code_is_stored_as_03`, `PhoneNumberTests` | Bad numbers rejected; numbers stored the same way | Pass (CI) |
 | TC-1.1-05 | Volunteers name an organization, which starts pending | Auto | `test_volunteer_must_name_their_organization`, `test_volunteer_organization_starts_pending`, `test_each_volunteer_gets_their_own_organization`, `test_worker_does_not_get_an_organization` | Organization saved as "pending verification" | Pass (CI) |
 | TC-1.1-06 | Nobody can sign up as admin | Auto | `test_nobody_can_self_register_as_admin` | Admin role not offered or accepted | Pass (CI) |
-| TC-1.1-07 | Register on a phone | Manual | Open /accounts/register/ in device mode; sign up as a volunteer | Organization box appears only for volunteers; form fits the screen | ✏️ |
+| TC-1.1-07 | Register on a phone | Manual | Open /accounts/register/ in device mode; sign up as a volunteer | Organization box appears only for volunteers; form fits the screen | Pass (2 Dec, local preview, phone-size browser): account created, no sideways scrolling |
 
 ## US-1.2 Login / Logout
 
@@ -100,7 +102,7 @@ Test files: `accounts/tests.py`, `cooling_points/tests.py`, `core/tests.py`, `ri
 | TC-2.4-04 | Full and Closed centers are excluded from dispatch | Auto | `test_only_open_centers_with_room_are_available_for_dispatch` | Only approved, open centers below capacity | Pass (local) |
 | TC-2.4-05 | Only the owner can change it | Auto | `test_another_volunteers_center_is_not_found`, `test_workers_get_403`, `test_status_change_requires_post`, `test_archived_center_cannot_be_changed` | 404 / 403 / 405 | Pass (local) |
 | TC-2.4-06 | Public map shows the change within 15 seconds | Auto + Manual | `test_nearby_data_returns_the_live_status`, `test_nearby_page_refreshes_itself_and_shows_people_inside`; then open Nearby centers, change the status on My centers in another tab and wait | Badge and count update without reloading | Pass (22 Nov, local): updated after 10.2 s, no reload |
-| TC-2.4-07 | Controls on a phone | Manual | Open My centers in device mode | Buttons at least 44 px; "12 / 40" on one line | ✏️ |
+| TC-2.4-07 | Controls on a phone | Manual | Open My centers in device mode | Buttons at least 44 px; "12 / 40" on one line | Pass (2 Dec, local, phone-size): every control is 44 × 44 px; + changed 12 → 13; no sideways scrolling |
 
 ## US-2.5 Flag low supplies
 
@@ -127,7 +129,7 @@ Admins choose which supplies are critical and whether centers low on one are dep
 | TC-2.6-04 | Guests and workers can open it; linked from home and sidebar | Auto | `test_guests_can_open_the_page`, `test_workers_can_open_the_page`, `test_signed_in_sidebar_links_here`, `test_worker_and_guest_home_pages_link_here` | 200; links present | Pass (CI) |
 | TC-2.6-05 | Tap the map to move the pin | Manual | With 5 approved centers, tap the map near one center | Page reloads with that center first | Pass (17 Nov, local, desktop) |
 | TC-2.6-06 | Map and list on a phone | Manual | Open the page in device mode | Map above the list; text and buttons readable | Pass (17 Nov, local) |
-| TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | ✏️ |
+| TC-2.6-07 | "Use my location" | Manual | On the live site (HTTPS), click Use my location and allow it | List sorted from your location | Not run: needs a real phone that shares its location (the test browser can't) |
 
 ## US-2.3 Re-approval after edits
 
@@ -162,8 +164,43 @@ Changing the name, address or map pin of an approved center sends it back to an 
 | TC-3.2-03 | Failed fetch is logged and the last reading kept | Auto | `test_network_failure_raises_weather_error`, `test_garbage_response_raises_weather_error`, `test_missing_fields_raise_weather_error`, `test_unrealistic_reading_is_rejected`, `test_failure_keeps_the_last_reading`, `test_failed_refresh_is_logged_and_keeps_the_last_reading` | Old reading stays; error logged | Pass (CI) |
 | TC-3.2-04 | `fetch_weather` command updates every active zone | Auto | `FetchWeatherCommandTests` (4 tests) | Active zones updated; archived skipped; one failure doesn't stop others | Pass (CI) |
 | TC-3.2-05 | Admin "Refresh weather" button | Auto | `RefreshWeatherViewTests` (5 tests), `test_list_shows_reading_and_its_age` | Admins only; POST only; age shown | Pass (CI) |
-| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed |
-| TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | To run after release |
+| TC-3.2-06 | Real reading from Open-Meteo | Manual | On the live site, create a zone and click Refresh weather | A temperature and heat index appear for Karachi | **Fail** (18 Nov, live): "Could not reach the weather service" for every zone, twice. The same request works from a local machine, so it is specific to the Render server. Last readings were kept as designed. Not re-run on the live site yet. Since 2 Dec the weather is fetched by a GitHub job instead (TC-3.2-07), which reaches Open-Meteo from outside Render |
+| TC-3.2-07 | Runs every hour on the live site | Manual | GitHub Actions workflow `Hourly weather` (`.github/workflows/fetch-weather.yml`, at :17 each hour, from `main`). Actions tab → Hourly weather → **Run workflow**, then check Risk zones on the live site; leave it for an hour and check again | Run is green; each zone's reading is minutes old, and a newer one appears after the next hourly run | **Partly** (2 Dec, live): Omar ran it by hand on `main` at 20:39; green, "Weather updated for 3 zone(s), 0 failed". The runs on its own each hour are not checked yet |
+
+## US-3.3 Auto-update severity
+
+Tests in `risk_zones/test_severity.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-3.3-01 | Severity follows the heat-index bands (US National Weather Service, in °C) | Auto | `SeverityThresholdTests` | None below 32.2, Watch from 32.2, Warning from 39.4, Emergency from 51.7 | Pass (CI) |
+| TC-3.3-02 | Every change is saved with a time; no change, no record | Auto | `ApplySeverityTests`, `SeverityChangeAdminTests` | One history row per change, newest first; read-only in Django admin | Pass (CI) |
+| TC-3.3-03 | Severity updates after each weather fetch, and a failed fetch keeps it | Auto | `SeverityAfterWeatherFetchTests` | As described | Pass (CI) |
+| TC-3.3-04 | Heat risk map: every role, active zones only, never cached | Auto | `HeatMapTests` | As described | Pass (CI) |
+| TC-3.3-05 | Heat risk map in the browser | Manual | Open Heat risk map on a phone-size screen | Circles coloured by severity, with a legend | Pass (2 Dec, local, phone-size). Note: a very large zone drawn over smaller ones tints their colour |
+
+## US-3.4 Threshold alerts and check-ins
+
+Tests in `risk_zones/test_alerts.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-3.4-01 | A worker in a Warning or Emergency zone (by location or work area) gets the banner; the most severe zone wins | Auto | `ZoneContainsTests`, `FindAlertZoneTests`, `WorkAreaMatchTests`, `WorkerAlertViewTests` | As described | Pass (CI) |
+| TC-3.4-02 | The banner names the nearest open center with room | Auto | `NearestOpenCenterTests` | Full, Closed, pending and archived centers never suggested | Pass (CI) |
+| TC-3.4-03 | One check-in per new severity level, including levels set in Django admin; the first answer counts | Auto | `CheckInPromptTests`, `CheckInResponseTests`, `AdminSetSeverityTests`, `CheckInLockTests` | As described | Pass (CI) |
+| TC-3.4-04 | Admins see response rates and who asked for help | Auto | `ResponseRateTests`, `HelpRequestListTests` | As described | Pass (CI) |
+| TC-3.4-05 | Banner and check-in in the browser | Manual | Worker whose work area is in a Warning zone opens Home; press "I'm OK" | Banner with the nearest center; "You checked in: you're OK" | Pass (2 Dec, local, phone-size) |
+
+## US-3.5 Zone history
+
+Tests in `risk_zones/test_history.py`.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-3.5-01 | Only admins see the history | Auto | `HistoryAccessTests` | As described | Pass (CI) |
+| TC-3.5-02 | Filter by zone and date range; pages; per-zone summary | Auto | `HistoryFilterTests`, `HistoryPaginationTests`, `ZoneSummaryTests`, `FilterFormTests` | As described | Pass (CI) |
+| TC-3.5-03 | CSV export of the filtered rows | Auto | `HistoryExportTests` | A CSV with the same rows | Pass (CI) |
+| TC-3.5-04 | Filter and export in the browser | Manual | Admin → Severity history → zone Lyari, 2 Dec → Export | 4 changes listed; `severity-history-2026-12-02.csv` with the same rows | Pass (2 Dec, local) |
 
 ## US-4.1 Report an emergency
 
@@ -177,7 +214,7 @@ Tests in `incidents/tests.py`.
 | TC-4.1-04 | The report records the risk zone its pin falls in | Auto | `test_report_is_linked_to_the_zone_it_falls_in` | Smallest active zone containing the pin | Pass (local) |
 | TC-4.1-05 | Confirmation shows the report number and the disclaimer; its address can't be guessed | Auto | `test_confirmation_shows_the_number_and_the_disclaimer`, `test_confirmation_address_uses_a_random_code`, `test_unknown_code_is_not_found`, `test_report_button_on_home_but_not_after_reporting`, `test_note_is_escaped`, `test_confirmation_does_not_show_the_pin` | Number and disclaimer shown; `/incidents/<number>/` is 404; note escaped; no pin shown | Pass (local) |
 | TC-4.1-06 | Report in 3 taps as a guest | Manual | Home → Report an emergency → tap the map → tap a status → Send report | Confirmation page with the report number | Pass (24 Nov, local) |
-| TC-4.1-07 | Report on a phone with "Use my location" | Manual | On the live site (HTTPS) in a phone browser | Pin placed at your location; report sent | ✏️ |
+| TC-4.1-07 | Report on a phone with "Use my location" | Manual | On the live site (HTTPS) in a phone browser | Pin placed at your location; report sent | Not run: needs a real phone that shares its location (the test browser can't) |
 | TC-4.1-08 | Reports are view-only in Django admin: no adding, editing or deleting | Auto | `test_admin_is_view_only`, `test_incidents_cannot_be_deleted_in_django_admin` | Add and delete 403; change page has no Save; a POST changes nothing | Pass (local) |
 
 ## US-4.2 Auto-route to nearest centers
@@ -208,9 +245,9 @@ Tests in `incidents/test_accept.py`. Also covers the follow-ups decided on #29 a
 | TC-4.3-06 | Optional callback number: checked, saved in one format, shown only to the centers asked to help and to admins | Auto | `CallbackNumberTests`: all tests | Saved as 03001234567; a wrong number is refused; not on the status page or to taken centers | Pass (local) |
 | TC-4.3-07 | "Try again" asks more centers about the same report, skipping centers already asked | Auto | `TryAgainTests`: all tests | Offered only when no center is left to answer; no second report; "Still no cooling center is available" if none | Pass (local) |
 | TC-4.3-08 | Volunteers get a new-request banner on their other pages | Auto | `NewRequestAlertTests`: all tests | Banner on My centers and Home for volunteers only; counts only requests still waiting | Pass (local) |
-| TC-4.3-09 | Accept a request and watch the reporter's page update | Manual | Phone (guest): send a report and keep the status page open. Laptop (volunteer): Emergency requests → "Send a team to the location" | Within 15 seconds the phone shows "Help is coming" without reloading | Not run yet |
-| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Not run yet |
-| TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Not run yet |
+| TC-4.3-09 | Accept a request and watch the reporter's page update | Manual | Phone (guest): send a report and keep the status page open. Laptop (volunteer): Emergency requests → "Send a team to the location" | Within 15 seconds the phone shows "Help is coming" without reloading | Pass (2 Dec, local): the volunteer accepted; the reporter's page showed "Help is coming" by itself about 10 s later |
+| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Partly (2 Dec, local SQLite): only one acceptance was recorded and the other pings were marked taken, but the second center got a server error ("database is locked", which only happens on SQLite). Re-run on the live MySQL database next |
+| TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Pass (2 Dec, local): the count went 2 → 4 within 10 s, without reloading |
 
 ## US-4.5 Resolve incident
 
@@ -222,7 +259,7 @@ Tests in `incidents/test_resolve.py`.
 | TC-4.5-02 | Only the accepting center can resolve, once, by POST | Auto | `test_only_the_accepting_center_can_resolve`, `test_a_report_is_resolved_only_once`, `test_a_report_nobody_accepted_cannot_be_resolved`, `test_the_report_is_locked_while_it_is_resolved`, `test_must_be_posted_by_a_volunteer` | Other centers refused (404 for someone else's request); a second resolve changes nothing; 405 / 403 / login | Pass (local) |
 | TC-4.5-03 | Resolved reports leave the requests page and stay on record | Auto | `ResolvedLeavesTheListTests`: all tests | Gone from every center's list; record, pings, outcome and response time in Django admin; can't be deleted; reporter sees "Resolved" | Pass (local) |
 | TC-4.5-04 | Outcomes and severity logs are kept as data | Auto | `KeptAsDataTests`: all tests | Outcome stored as a fixed category; the report keeps its zone; severity log can't be deleted | Pass (local) |
-| TC-4.5-05 | Resolve from a phone | Manual | Volunteer accepts a request, then chooses an outcome and taps "Mark resolved / safe" | Request leaves the list; the reporter's page shows "Resolved" | Not run yet |
+| TC-4.5-05 | Resolve from a phone | Manual | Volunteer accepts a request, then chooses an outcome and taps "Mark resolved / safe" | Request leaves the list; the reporter's page shows "Resolved" | Pass (2 Dec, local, phone-size): accepted and resolved with taps; the report left the list |
 
 ## US-4.8 Archive incident
 
@@ -233,7 +270,7 @@ Tests in `incidents/test_archive.py`.
 | TC-4.8-01 | Admins archive a resolved or mistaken report after a confirmation prompt | Auto | `ArchiveWithAPromptTests`: all tests | Prompt shown (extra warning if still open or accepted); status Archived; nobody can accept or resolve it afterwards | Pass (local) |
 | TC-4.8-02 | Archived reports are hidden from the lists and kept on record | Auto | `ArchivedIsHiddenButKeptTests`: all tests | Not in the default Incidents list (shown under "Archived"), the requests pages or the new-request alert; row and pings kept; can't be deleted; reporter's page says it's closed | Pass (local) |
 | TC-4.8-03 | Only admins can archive | Auto | `OnlyAdminsTests`: all tests | 403 for workers and volunteers; guests log in; POST only; no Incidents link for other roles | Pass (local) |
-| TC-4.8-04 | Archive from the Incidents page | Manual | Admin → Incidents → Archive on a resolved report → OK | Report leaves the list and appears under "Archived" | Not run yet |
+| TC-4.8-04 | Archive from the Incidents page | Manual | Admin → Incidents → Archive on a resolved report → OK | Report leaves the list and appears under "Archived" | Pass (2 Dec, local): the dialog asked first; the report left the list and appears under Archived |
 
 ## Spam limit for anonymous reports
 
@@ -246,7 +283,7 @@ Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default
 | TC-SPAM-03 | Logged-in users and invalid forms don't count | Auto | `test_logged_in_users_are_never_limited`, `test_invalid_forms_do_not_use_up_the_limit` | All logged-in reports saved; failed forms don't use up the limit | Pass (local) |
 | TC-SPAM-04 | A limit of 0 turns it off; the counter resets after the window | Auto | `test_a_limit_of_zero_turns_it_off`, `test_the_counter_resets_when_the_window_ends` | Unlimited reports at 0; reporting works again after the window | Pass (local) |
 | TC-SPAM-05 | Admins change the limit in Dispatch settings | Auto | `test_admin_settings_show_the_spam_section` | "Spam protection" section with the limit and window fields | Pass (local) |
-| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run yet |
+| TC-SPAM-06 | The limit works on the live site | Manual | After deploy: admin sets the limit to 2, then sends 3 anonymous reports from one phone; set it back to 20 | 3rd report shows the limit page | Not run (live) |
 | TC-SPAM-07 | Reports sent at the same moment can't get past the limit | Auto | `test_a_report_sent_while_another_is_being_saved_is_counted` | With a limit of 1, a second report sent while the first is being saved gets the limit page; only one report is saved | Pass (local) |
 
 ## Urdu / English toggle (report screens)
@@ -273,7 +310,7 @@ Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: R
 | TC-CONF-03 | Admin queue: Approve and Reject ask first; Reject needs a reason | Auto | `test_approve_and_reject_ask_first_and_reject_needs_a_reason` | Both ask; Reject is red and points to the reason box | Pass (local) |
 | TC-CONF-04 | Zones: Archive (list and Edit) and Save ask first; Create doesn't | Auto | `ZoneConfirmationTests` (3 tests) | As described | Pass (local) |
 | TC-CONF-05 | Use each dialog in the browser | Manual | Archive, Closed, Save (after moving the pin, and again after a failed save), Approve, Reject (empty and with a reason), Archive zone; press Cancel or Esc once, then confirm | Cancel and Esc change nothing; confirming does the action; Reject without a reason points to the reason box; the re-approval warning shows after moving the pin | Pass (1 Dec, local preview) |
-| TC-CONF-06 | The dialog on a phone, with only a keyboard, and in dark mode | Manual | On a phone browser; then Tab / Enter / Esc on a laptop; then in dark mode (after the light/dark PR is merged) | Easy to tap; Enter on the opened dialog cancels; readable in both themes | ✏️ |
+| TC-CONF-06 | The dialog on a phone, with only a keyboard, and in dark mode | Manual | On a phone browser; then Tab / Enter / Esc on a laptop; then in dark mode (after the light/dark PR is merged) | Easy to tap; Enter on the opened dialog cancels; readable in both themes | Pass (2 Dec, local, phone-size, dark mode): Enter opens the dialog, Cancel has the focus, Enter and Esc both cancel; buttons 44 px tall; readable in dark |
 | TC-CONF-07 | Emergency requests: Decline, and Incidents: Archive report use the same dialog | Auto | `test_decline_asks_first` (incidents/test_accept.py), `test_the_incident_list_offers_archive_with_a_prompt` (incidents/test_archive.py) | Title, message and red button; an open or accepted report warns to archive only by mistake | Pass (local) |
 
 ## Layout and navigation
@@ -291,13 +328,23 @@ Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: R
 | TC-THEME-01 | Light by default; a toggle in the top bar (guests and signed-in users) and on the log-in and register pages | Auto | `ThemeToggleTests`: `test_light_is_the_default`, `test_toggle_is_in_the_top_bar_for_guests_and_signed_in_users`, `test_toggle_is_on_the_log_in_and_register_pages`, `test_toggle_is_an_accessible_toggle_button` | No dark theme until chosen; one "Dark mode" toggle button per page | Pass (local, 269 tests) |
 | TC-THEME-02 | The saved choice applies before the page draws; dark colors defined; emergency red unchanged; only map tiles darkened | Auto | `test_saved_choice_is_applied_before_the_stylesheets`, `ThemeStylesheetTests` (3 tests) | Head script before the CSS; dark block present; `--sc-emergency` not overridden; no filter on pins or zones | Pass (local) |
 | TC-THEME-03 | Switch to dark, open other pages and the log-in page, switch back | Manual | Press the moon; go to Report an emergency, Nearby centers and Log in; press the sun | Dark everywhere until switched back; light looks as before | Pass (1 Dec, local preview) |
-| TC-THEME-04 | The choice is remembered after reloading and logging out, with no flash of light | Manual | Choose dark, reload, log out, log in again | Stays dark; pages never flash white while loading | ✏️ |
-| TC-THEME-05 | Text contrast is at least 4.5:1 in both themes | Manual | Lighthouse accessibility audit on Home, Report an emergency, Nearby centers and My centers, once in each theme | No contrast failures | ✏️ |
-| TC-THEME-06 | On a phone: the toggle is easy to tap and the dark maps are readable | Manual | On the live site in a phone browser | 44 px button; dark map with readable streets; pins and zones keep their colors | ✏️ |
+| TC-THEME-04 | The choice is remembered after reloading and logging out, with no flash of light | Manual | Choose dark, reload, log out, log in again | Stays dark; pages never flash white while loading | Pass (2 Dec, local): dark stays after reloading and logging out; the theme is set in `<head>` before the page draws |
+| TC-THEME-05 | Text contrast is at least 4.5:1 in both themes | Manual | Lighthouse accessibility audit on Home, Report an emergency, Nearby centers and My centers, once in each theme | No contrast failures | **Fail** (2 Dec, local): 10 pages measured in both themes; everything is at least 4.5:1 except the red "(running low)" label on Nearby centers (4.33:1 light, 4.36:1 dark). See "Bugs found" below |
+| TC-THEME-06 | On a phone: the toggle is easy to tap and the dark maps are readable | Manual | On the live site in a phone browser | 44 px button; dark map with readable streets; pins and zones keep their colors | Pass (2 Dec, local, phone-size): the toggle is 44 × 44 px; the dark map is readable (tiles darkened, pins visible) |
+
+## Bugs found by the Sprint 2 manual tests (2 Dec)
+
+| Bug | Found by | Effect | Next step |
+|---|---|---|---|
+| The red "(running low)" label on Nearby centers is below the contrast minimum (4.33:1 light, 4.36:1 dark; needs 4.5:1) | TC-THEME-05 | Slightly hard to read for people with low vision | Use the darker red already used for other warnings |
+| The volunteers' red new-request bar shows empty on the Emergency requests page, and for about a second on other pages after loading | TC-4.5-05 | An empty red bar with only a bell and "Open requests" | Its `d-flex` class overrides the `hidden` attribute; hide it when `hidden` is set |
+| Two centers pressing Accept at the same instant: the second gets a server error locally | TC-4.3-10 | Local SQLite only ("database is locked"); the right center still wins | Re-check on the live MySQL database |
 
 ## Deployment smoke tests (live site)
 
 https://safecity-yvcu.onrender.com/
+
+Run on 18 Nov for Sprint 1. Sprint 2 reached the live site on 2 Dec (#42, #44). A quick check that evening without logging in: the theme and Urdu buttons and the report page are live, the nearby-centers data shows live status and occupancy, and a made-up report link answers "not found" rather than a server error, so the Sprint 2 tables are in the live database. The full run below, with DEP-07 now covering the hourly weather and the emergency flow, is next.
 
 | ID | Test case | Steps | Expected | Result |
 |---|---|---|---|---|
