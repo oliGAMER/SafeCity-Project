@@ -1,0 +1,62 @@
+name: Hourly weather
+
+# US-3.2: fetch Open-Meteo weather for every active risk zone and store it in the
+# live (Aiven) database. Render's free plan has no cron jobs, so GitHub runs it.
+# Scheduled runs only start from the default branch (main).
+
+on:
+  schedule:
+    - cron: "17 * * * *"  # every hour at :17 (GitHub is busiest on the hour)
+  workflow_dispatch:       # "Run workflow" button on the Actions tab
+
+concurrency:
+  group: fetch-weather
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_SSL_CA: ${{ github.workspace }}/aiven-ca.pem
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write the Aiven CA certificate
+        env:
+          DB_SSL_CA_PEM: ${{ secrets.DB_SSL_CA_PEM }}
+        run: |
+          if [ -z "$DB_HOST" ] || [ -z "$DB_SSL_CA_PEM" ]; then
+            echo "::error::Missing secrets. Add DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT and DB_SSL_CA_PEM under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s\n' "$DB_SSL_CA_PEM" > "$DB_SSL_CA"
+
+      - name: Fetch weather
+        run: |
+          # The command needs no secret key of its own; a throwaway one per run satisfies settings.py.
+          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
+          python manage.py fetch_weather
