@@ -4,6 +4,9 @@
 {% block layout %}
 <main id="main" class="sc-auth">
     <div class="sc-auth-panel">
+        <div class="sc-auth-tools">
+            {% include "core/partials/theme_toggle.html" %}
+        </div>
         <a class="sc-auth-brand" href="{% url 'home' %}">
             <img src="{% static 'core/img/logo.svg' %}" alt="" width="48" height="48">
             <strong>SafeCity</strong>
