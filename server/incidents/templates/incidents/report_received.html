@@ -7,11 +7,11 @@
 {% block content %}
 <div class="sc-page-narrow" id="report-status"
      data-status-url="{% url 'incidents:report_status_data' report.public_id %}" data-state="{{ state }}"
-     {% if report.status == "resolved" %}data-final{% endif %}>
+     {% if report.status == "resolved" or report.status == "archived" %}data-final{% endif %}>
     <div class="sc-page-header">
         <div>
             <h1>Report #{{ report.pk }} received</h1>
-            <p>Sent {{ report.created_at|date:"j M Y, g:i a" }}{% if report.status != "resolved" %} · this page updates every 10 seconds{% endif %}</p>
+            <p>Sent {{ report.created_at|date:"j M Y, g:i a" }}{% if report.status == "open" or report.status == "accepted" %} · this page updates every 10 seconds{% endif %}</p>
         </div>
     </div>
 
@@ -24,6 +24,13 @@
             <div>
                 <strong>Resolved: {{ report.get_outcome_display }}.</strong>
                 {{ report.accepted_center.name }} closed this report {{ report.resolved_at|date:"j M, g:i a" }}. Thank you for reporting.
+            </div>
+        </div>
+    {% elif report.status == "archived" %}
+        <div class="alert alert-secondary" role="status">
+            <div>
+                <strong>This report is closed.</strong>
+                If someone still needs help, call <a href="tel:1122">Rescue 1122</a> or <a href="tel:115">Edhi 115</a>.
             </div>
         </div>
     {% elif report.status == "accepted" %}
@@ -77,7 +84,7 @@
         </dl>
     </div></div>
 
-    {% if report.status != "resolved" %}
+    {% if report.status == "open" or report.status == "accepted" %}
     <p>Keep this page open or bookmark it: it's the only link to this report.</p>
     {% endif %}
 
@@ -88,7 +95,7 @@
         </div>
     </div>
 
-    {% if report.status != "resolved" %}
+    {% if report.status == "open" or report.status == "accepted" %}
     <h2 class="sc-section-title">While you wait</h2>
     <p>Move the person to shade, loosen their clothing, and give small sips of water if they are conscious.</p>
     {% endif %}
