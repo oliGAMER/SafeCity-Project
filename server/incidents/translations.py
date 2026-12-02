@@ -115,7 +115,7 @@ TEXT = {
         "switch_to": "English",
         "switch_lang": "en",
         "dir": "rtl",
-        "date_format": "j/n/Y، g:i A",
+        "date_format": "j/n/Y، H:i",
 
         "rescue": "ریسکیو 1122",
         "edhi": "ایدھی 115",
@@ -237,8 +237,9 @@ def call_text(template, lang, **values):
     return format_html(template, **links, **values)
 
 
-def remember(response, lang):
-    """Keep the chosen language for the next page (e.g. after Send report). One year, this site only."""
-    response.set_cookie(COOKIE, lang, max_age=365 * 24 * 3600, samesite="Lax")
+def remember(response, lang, secure=False):
+    """Keep the chosen language for the next page (e.g. after Send report). One year, this site only.
+    secure=True (on HTTPS) sends it only over HTTPS, like the session and CSRF cookies."""
+    response.set_cookie(COOKIE, lang, max_age=365 * 24 * 3600, samesite="Lax", secure=secure)
     return response
 

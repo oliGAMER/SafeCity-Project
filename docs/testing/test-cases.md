@@ -262,6 +262,7 @@ Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: R
 | TC-URDU-05 | "Too many reports" page in Urdu, with the call buttons | Auto | `UrduLimitPageTests` | HTTP 429, Urdu text, call buttons and log-in link | Pass (local) |
 | TC-URDU-06 | A fluent Urdu reader checks every line | Manual | Read `incidents/translations.py` (or the review sheet), especially the medical and safety lines | Natural, correct Urdu; nothing misleading | Pass (2 Dec, checked by Ahmad) |
 | TC-URDU-07 | Report in Urdu on a phone | Manual | Phone browser: Report an emergency → اردو → place the pin → choose a status → Send; watch the status page; switch back to English | Readable Nastaliq, right-to-left layout, the map and phone numbers left to right, nothing cut off | Pass (2 Dec, checked by Ahmad) |
+| TC-URDU-08 | Switching language keeps what's been entered | Manual | Report an emergency: place the pin, choose a status, type a note, then press اردو (and back to English) | The pin, status and note are still there after each switch; nothing is added to the address bar | Pass (2 Dec, local preview: English → Urdu → English) |
 
 ## Confirm before critical actions
 

@@ -21,6 +21,16 @@ def say(context, key, **values):
 
 
 @register.simple_tag(takes_context=True)
+def say_attr(context, key):
+    """One line as plain text, for HTML attributes: {% say_attr "send" %}.
+
+    Unlike {% say %} it isn't marked safe, so Django escapes it (a " becomes &quot;).
+    """
+    lang = context.get("page_lang", translations.DEFAULT)
+    return translations.texts(lang)[key]
+
+
+@register.simple_tag(takes_context=True)
 def say_link(context, key, url):
     """A link whose text is one line, e.g. the "log in" link inside a sentence."""
     lang = context.get("page_lang", translations.DEFAULT)

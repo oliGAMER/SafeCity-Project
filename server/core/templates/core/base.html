@@ -23,10 +23,12 @@
     {% endif %}
     {% comment %}
     Noto Nastaliq Urdu (Fontsource) for Arabic-script letters only, so English words and numbers keep the
-    site's font. Loaded on every page for the Urdu report button; the font file downloads only where Urdu shows.
+    site's font. Only where Urdu shows: the Urdu report screens, and the home page's Urdu report button.
     {% endcomment %}
+    {% if page_lang == "ur" or request.resolver_match.url_name == "home" %}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-nastaliq-urdu@5.2.5/arabic-400.css" integrity="sha384-o/NDZ08NOfTrL7eHPJ5fVztr16ZpNGVckkFXPQRmilM1fg8wznLzbSl4YDNeFZ8l" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-nastaliq-urdu@5.2.5/arabic-700.css" integrity="sha384-hUHyw3Wl4HBFpI9+CWpGgKIiV1MJJX7lmEXi5IYDiORPnUQiB1Fqkq9a8ptyC6wZ" crossorigin="anonymous">
+    {% endif %}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
     <link rel="stylesheet" href="{% static 'core/css/safecity.css' %}">
     {% block extra_head %}{% endblock %}

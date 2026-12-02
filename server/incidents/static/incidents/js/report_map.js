@@ -1,3 +1,39 @@
+// Switching language (Urdu / English) reloads the page. Keep what's been entered: save it
+// in this tab's sessionStorage just before switching, and put it back on the next load.
+// It never goes in the URL, so the location stays out of addresses and server logs.
+// Runs before the map code below, so a restored pin is drawn too.
+(function () {
+    const form = document.querySelector("form[data-report-form]");
+    if (!form) return;
+    const KEY = "sc-report-draft";
+    const FIELDS = ["latitude", "longitude", "victim_status", "note", "reporter_contact"];
+
+    try {
+        const saved = JSON.parse(window.sessionStorage.getItem(KEY) || "null");
+        window.sessionStorage.removeItem(KEY);
+        if (saved) {
+            FIELDS.forEach(function (name) {
+                const field = form.elements[name];
+                if (!field || !saved[name] || field.value) return;  // never overwrite what the server sent back
+                field.value = saved[name];  // for the radio buttons, this ticks the saved choice
+            });
+        }
+    } catch (e) {}  // storage blocked: the form just starts empty, as before
+
+    document.querySelectorAll(".sc-lang-switch").forEach(function (link) {
+        link.addEventListener("click", function () {
+            const draft = {};
+            FIELDS.forEach(function (name) {
+                const field = form.elements[name];
+                if (field && field.value) draft[name] = field.value;
+            });
+            try {
+                if (Object.keys(draft).length) window.sessionStorage.setItem(KEY, JSON.stringify(draft));
+            } catch (e) {}
+        });
+    });
+})();
+
 // Map for "Report an emergency" (US-4.1). Tapping the map, or "Use my location",
 // drops the pin and fills in the hidden latitude and longitude. The server checks
 // the pin is inside Karachi too. Its messages come from the page (data-msg-*), so they

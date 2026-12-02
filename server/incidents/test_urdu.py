@@ -109,6 +109,25 @@ class LanguageChoiceTests(FreshCacheTestCase):
                 self.assertContains(response, "اردو میں اطلاع دیں")
         self.assertContains(self.client.get(REPORT_URL + "?lang=ur"), '<html lang="ur" dir="rtl">')
 
+    def test_the_urdu_font_loads_only_where_urdu_shows(self):
+        font = "noto-nastaliq-urdu@5.2.5/arabic-400.css"
+        self.assertContains(self.client.get(REPORT_URL + "?lang=ur"), font)
+        self.assertContains(self.client.get(reverse("home")), font)  # the "report in Urdu" button
+        self.assertNotContains(self.client.get(REPORT_URL + "?lang=en"), font)
+        self.assertNotContains(self.client.get(reverse("cooling_points:nearby_cooling_centers")), font)
+
+    def test_the_cookie_is_secure_on_https(self):
+        response = self.client.get(REPORT_URL + "?lang=ur", secure=True)
+        self.assertTrue(response.cookies[translations.COOKIE]["secure"])
+        response = self.client.get(REPORT_URL + "?lang=ur")  # plain HTTP, e.g. runserver
+        self.assertFalse(response.cookies[translations.COOKIE]["secure"])
+
+    def test_the_report_page_keeps_input_when_switching_language(self):
+        # The switch reloads the page; report_map.js saves the form first and restores it after.
+        response = self.client.get(REPORT_URL)
+        self.assertContains(response, "incidents/js/report_map.js")
+        self.assertContains(response, 'class="btn btn-sm btn-outline-dark sc-lang-switch"')
+
     def test_status_page_has_no_report_in_urdu_button(self):
         # Like "Report an emergency", it's hidden there so the same emergency isn't reported twice.
         report = IncidentReport.objects.create(latitude="24.852921", longitude="67.020605", victim_status="conscious")
@@ -144,6 +163,14 @@ class UrduReportFormTests(FreshCacheTestCase):
     def test_phone_placeholder_is_only_the_number(self):
         # Urdu words inside the left-to-right phone box showed the number in the wrong order.
         self.assertContains(self.client.get(REPORT_URL), 'placeholder="0300 1234567"')
+
+    def test_translations_in_attributes_are_escaped(self):
+        # {% say_attr %} is plain text, so a quote in a future translation can't break the attribute.
+        from unittest import mock
+        text = {**translations.TEXT["ur"], "js_sending": 'say "hi" <b>'}
+        with mock.patch.dict(translations.TEXT, {"ur": text}):
+            response = self.client.get(REPORT_URL)
+        self.assertContains(response, 'data-sending="say &quot;hi&quot; &lt;b&gt;"')
 
     def test_a_pin_outside_karachi_is_explained_in_urdu(self):
         response = self.client.post(REPORT_URL, {**DATA, "latitude": "40.000000"})
@@ -181,6 +208,8 @@ class UrduStatusPageTests(FreshCacheTestCase):
     def test_the_time_stays_left_to_right(self):
         response = self.client.get(self.url)
         self.assertContains(response, 'بھیجی گئی: <bdi dir="ltr">', html=False)
+        # 24-hour time, so no English "AM" / "PM" on the Urdu page.
+        self.assertNotRegex(response.content.decode(), r'<bdi dir="ltr">[^<]*[AP]M</bdi>')
 
     def test_call_links_keep_working_in_urdu(self):
         response = self.client.get(self.url)  # open, nobody asked: "call now"

@@ -31,7 +31,7 @@ def _in_language(request, template_name, context, status=200):
     context = {**context, "page_lang": lang, "page_dir": lang_text["dir"], "lang_text": lang_text}
     response = render(request, template_name, context, status=status)
     if request.GET.get("lang") in translations.LANGUAGES:
-        translations.remember(response, lang)
+        translations.remember(response, lang, secure=request.is_secure())
     return response
 
 
