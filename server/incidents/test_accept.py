@@ -3,6 +3,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -282,3 +283,65 @@ class DeclineTests(DispatchTestBase):
         self.assertContains(response, 'href="tel:1122"')
         self.report.refresh_from_db()
         self.assertEqual(self.report.status, IncidentReport.Status.OPEN)
+
+
+class CallbackNumberTests(DispatchTestBase):
+    """Decided on #29: an optional number the helping center can call back. Only pinged centers and admins see it."""
+
+    REPORT_URL = reverse("incidents:report_emergency")
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()  # so these reports don't count against the anonymous-report limit of other tests
+
+    def send_report(self, contact):
+        self.client.logout()
+        return self.client.post(self.REPORT_URL, {
+            "latitude": PIN[0], "longitude": PIN[1], "victim_status": "conscious", "reporter_contact": contact,
+        })
+
+    def test_the_report_form_asks_for_it_as_optional(self):
+        response = self.client.get(self.REPORT_URL)
+        self.assertContains(response, 'name="reporter_contact"')
+        self.assertContains(response, 'type="tel"')
+        self.assertContains(response, "Only the centers asked to help can see it.")
+        self.assertFalse(response.context["form"].fields["reporter_contact"].required)
+
+    def test_the_number_is_saved_in_one_format(self):
+        self.send_report("+92 300 1234567")
+        self.assertEqual(IncidentReport.objects.latest("created_at").reporter_contact, "03001234567")
+
+    def test_a_report_without_a_number_still_goes_through(self):
+        response = self.send_report("")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(IncidentReport.objects.latest("created_at").reporter_contact, "")
+
+    def test_a_wrong_number_is_refused_with_a_clear_message(self):
+        count = IncidentReport.objects.count()
+        response = self.send_report("12345")
+        self.assertContains(response, "Enter a Pakistani mobile number")
+        self.assertEqual(IncidentReport.objects.count(), count)
+
+    def set_number(self):
+        IncidentReport.objects.filter(pk=self.report.pk).update(reporter_contact="03001234567")
+
+    def test_pinged_centers_can_call_it(self):
+        self.set_number()
+        self.assertContains(self.requests_page("Gulshan"), 'href="tel:03001234567"')
+
+    def test_the_accepting_center_still_sees_it_but_the_others_no_longer_do(self):
+        self.set_number()
+        self.accept("Edhi Point")
+        self.assertContains(self.requests_page("Edhi Point"), 'href="tel:03001234567"')
+        self.assertNotContains(self.requests_page("Gulshan"), "03001234567")
+
+    def test_the_status_page_does_not_show_it(self):
+        self.set_number()
+        self.assertNotContains(self.status_page(), "03001234567")
+
+    def test_admins_see_it_in_django_admin(self):
+        self.set_number()
+        self.client.force_login(User.objects.create_superuser(username="contact_admin", password="TestPass123!"))
+        response = self.client.get(reverse("admin:incidents_incidentreport_change", args=[self.report.pk]))
+        self.assertContains(response, "03001234567")
+        self.assertContains(response, "Callback number")

@@ -1,6 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
+from accounts.phone import normalize_phone
 from cooling_points.models import KARACHI_BOUNDS, is_in_karachi
 from core.forms import BootstrapFormMixin
 
@@ -19,14 +20,20 @@ class IncidentReportForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = IncidentReport
-        fields = ["latitude", "longitude", "victim_status", "note"]
+        fields = ["latitude", "longitude", "victim_status", "note", "reporter_contact"]
         widgets = {
             # Filled in by tapping the map or "Use my location" (incidents/js/report_map.js).
             "latitude": forms.HiddenInput(),
             "longitude": forms.HiddenInput(),
             "note": forms.Textarea(attrs={"rows": 2, "placeholder": "e.g. Rickshaw driver collapsed at the bus stop"}),
+            "reporter_contact": forms.TextInput(attrs={
+                "type": "tel", "inputmode": "tel", "autocomplete": "tel", "placeholder": "e.g. 0300 1234567",
+            }),
         }
-        labels = {"note": "Note"}
+        labels = {"note": "Note", "reporter_contact": "Your phone number"}
+        help_texts = {
+            "reporter_contact": "So the center that helps can call you back. Only the centers asked to help can see it.",
+        }
 
     # Used by the map to outline Karachi.
     karachi_bounds = KARACHI_BOUNDS
@@ -36,6 +43,15 @@ class IncidentReportForm(BootstrapFormMixin, forms.ModelForm):
         # A missing pin is reported once, clearly, in clean() instead of as two hidden-field errors.
         self.fields["latitude"].required = False
         self.fields["longitude"].required = False
+
+    def clean_reporter_contact(self):
+        value = self.cleaned_data["reporter_contact"].strip()
+        if not value:
+            return ""
+        phone = normalize_phone(value)
+        if phone is None:
+            raise ValidationError("Enter a Pakistani mobile number, like 0300 1234567, or leave it empty.")
+        return phone  # saved as 03001234567
 
     def clean(self):
         cleaned_data = super().clean()

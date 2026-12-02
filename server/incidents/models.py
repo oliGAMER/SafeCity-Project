@@ -42,6 +42,9 @@ class IncidentReport(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     victim_status = models.CharField(max_length=20, choices=VictimStatus.choices)
     note = models.CharField(max_length=280, blank=True)
+    # Optional number to call the reporter back on (decided on #29, added with US-4.3).
+    # Only the centers asked to help and admins see it, like the exact location.
+    reporter_contact = models.CharField("callback number", max_length=20, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 

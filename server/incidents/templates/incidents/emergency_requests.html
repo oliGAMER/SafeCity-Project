@@ -46,6 +46,7 @@
                             <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ ping.distance_km|floatformat:1 }} km from {{ ping.center.name }}</li>
                             {% if incident.note %}<li><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ incident.note }}</li>{% endif %}
                             <li><i class="bi bi-pin-map" aria-hidden="true"></i> {{ incident.latitude|stringformat:'s' }}, {{ incident.longitude|stringformat:'s' }}</li>
+                            {% if incident.reporter_contact %}<li><i class="bi bi-telephone" aria-hidden="true"></i> Reporter: <a href="tel:{{ incident.reporter_contact }}">{{ incident.reporter_contact }}</a></li>{% endif %}
                         </ul>
                         <a class="btn btn-sm btn-outline-dark" target="_blank" rel="noopener"
                            href="https://www.google.com/maps/dir/?api=1&amp;destination={{ incident.latitude|stringformat:'s' }},{{ incident.longitude|stringformat:'s' }}">
