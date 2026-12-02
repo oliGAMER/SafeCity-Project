@@ -1,6 +1,7 @@
-// Emergency requests (US-4.2): every 10 seconds, ask the server which requests are
-// waiting. If the list changed (a new request arrived, or one was taken), reload the
-// page so the volunteer sees it within 15 seconds. Pauses while the tab is hidden.
+// Emergency requests (US-4.2, US-4.3): every 10 seconds, ask the server which requests are
+// listed and how each was answered. If that changed (a new request arrived, or another
+// center took one), reload the page so the volunteer sees it within 15 seconds.
+// Pauses while the tab is hidden.
 // If the login has expired, reload so the login page shows; if the server can't be
 // reached, show a warning instead of quietly showing an old list.
 (function () {

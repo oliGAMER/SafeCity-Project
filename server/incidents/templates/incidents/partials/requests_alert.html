@@ -1,0 +1,9 @@
+{% load static %}
+{# Decided on #30 (US-4.3): volunteers see waiting emergency requests on any page, e.g. while updating My centers. #}
+<div id="requests-alert" class="alert alert-danger d-flex flex-wrap align-items-center gap-2" hidden
+     data-refresh-url="{% url 'incidents:emergency_requests_data' %}">
+    <i class="bi bi-bell-fill" aria-hidden="true"></i>
+    <strong class="flex-grow-1" role="alert" data-requests-message></strong>
+    <a class="btn btn-sm btn-emergency" href="{% url 'incidents:emergency_requests' %}">Open requests</a>
+</div>
+<script src="{% static 'incidents/js/requests_alert.js' %}" defer></script>

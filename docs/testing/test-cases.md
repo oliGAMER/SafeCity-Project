@@ -194,6 +194,24 @@ Tests in `incidents/tests.py`.
 | TC-4.2-06 | Workers get 403, guests must log in; pings are visible read-only in Django admin | Auto | `test_workers_get_403_and_guests_must_log_in`, `test_pings_show_in_django_admin_read_only` | 403 / login page; pings listed in the report | Pass (local) |
 | TC-4.2-07 | A new request appears on the volunteer's page within 15 seconds without clicking | Manual | Volunteer opens Emergency requests; someone sends a report; wait | The new request appears on its own | Pass (24 Nov, local) |
 
+## US-4.3 Accept a dispatch
+
+Tests in `incidents/test_accept.py`. Also covers the follow-ups decided on #29 and #30: the callback number, "Try again" and the new-request alert.
+
+| ID | Test case | Type | Steps / automated tests | Expected | Result |
+|---|---|---|---|---|---|
+| TC-4.3-01 | A waiting request offers both choices and Decline; accepting records the center, the choice and the time | Auto | `AcceptWithAChoiceTests`: `test_a_waiting_request_offers_both_choices_and_decline`, `test_accepting_records_the_center_the_choice_and_the_time`, `test_the_accepted_request_shows_the_choice`, `test_a_choice_is_required` | Report accepted with the center and response type; the ping's answer time saved; a missing or unknown choice changes nothing | Pass (local) |
+| TC-4.3-02 | Only the center's own volunteer can answer, by POST; workers 403, guests log in | Auto | `test_a_volunteer_can_only_answer_their_own_centers_requests`, `test_answers_must_be_posted`, `test_workers_get_403_and_guests_must_log_in`, `test_the_accepting_center_shows_in_django_admin` | 404 / 405 / 403 / login page; nothing changes | Pass (local) |
+| TC-4.3-03 | The first acceptance wins; the other centers see the request as taken, without the location | Auto | `FirstAcceptanceWinsTests`: all tests | Other pings marked taken; a second accept is refused with "Another center already accepted"; the report is locked while a center answers | Pass (local) |
+| TC-4.3-04 | The reporter's status page shows who accepted and what happens next, and checks every 10 seconds | Auto | `ReporterSeesTheUpdateTests`: all tests | "Help is coming", the team or the center's address and directions; the status code changes when a center answers; never cached | Pass (local) |
+| TC-4.3-05 | Declining marks the request declined; if every center declines, the reporter is told to call | Auto | `DeclineTests`: all tests | Declined, with a confirmation prompt; others can still accept; "No cooling center is available right now" | Pass (local) |
+| TC-4.3-06 | Optional callback number: checked, saved in one format, shown only to the centers asked to help and to admins | Auto | `CallbackNumberTests`: all tests | Saved as 03001234567; a wrong number is refused; not on the status page or to taken centers | Pass (local) |
+| TC-4.3-07 | "Try again" asks more centers about the same report, skipping centers already asked | Auto | `TryAgainTests`: all tests | Offered only when no center is left to answer; no second report; "Still no cooling center is available" if none | Pass (local) |
+| TC-4.3-08 | Volunteers get a new-request banner on their other pages | Auto | `NewRequestAlertTests`: all tests | Banner on My centers and Home for volunteers only; counts only requests still waiting | Pass (local) |
+| TC-4.3-09 | Accept a request and watch the reporter's page update | Manual | Phone (guest): send a report and keep the status page open. Laptop (volunteer): Emergency requests → "Send a team to the location" | Within 15 seconds the phone shows "Help is coming" without reloading | Not run yet |
+| TC-4.3-10 | Two centers accept at the same moment | Manual | Two volunteers open the same request and press Accept together | One gets it; the other sees "Another center already accepted" | Not run yet |
+| TC-4.3-11 | New-request banner on My centers | Manual | Volunteer opens My centers; someone sends a report nearby; wait | The red banner appears within 15 seconds; "Open requests" opens the list | Not run yet |
+
 ## Spam limit for anonymous reports
 
 Tests in `incidents/tests.py`. Limit set by admins in Dispatch settings (default 20 reports per 10 minutes).

@@ -277,7 +277,8 @@ class AutoRouteTests(FreshCacheTestCase):
         self.report()
         self.client.force_login(self.volunteer)
         response = self.client.get(reverse("incidents:emergency_requests_data"))
-        self.assertEqual(response.json()["pings"], [DispatchPing.objects.get().id])
+        # One "id:answer" entry per listed request (US-4.3), and how many still wait for an answer.
+        self.assertEqual(response.json(), {"pings": [f"{DispatchPing.objects.get().id}:pending"], "waiting": 1})
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_requests_page_warns_when_the_connection_is_lost(self):
