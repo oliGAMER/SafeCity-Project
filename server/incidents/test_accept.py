@@ -413,3 +413,33 @@ class TryAgainTests(DispatchTestBase):
                 self.assertLogs("incidents.views", level="ERROR"):
             response = self.try_again()
         self.assertContains(response, "Still no cooling center is available.")
+
+
+class NewRequestAlertTests(DispatchTestBase):
+    """Decided on #30: volunteers are alerted to waiting requests on any page, e.g. My centers."""
+
+    def test_volunteers_get_the_alert_on_their_other_pages(self):
+        self.client.force_login(self.volunteers["Gulshan"])
+        for url in (reverse("cooling_points:my_cooling_centers"), reverse("home")):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'id="requests-alert"')
+                self.assertContains(response, f'data-refresh-url="{REQUESTS_DATA_URL}"')
+                self.assertContains(response, "incidents/js/requests_alert.js")
+                self.assertContains(response, f'href="{REQUESTS_URL}"')
+
+    def test_nobody_else_gets_it(self):
+        admin_user = User.objects.create_user(username="alert_admin", password="TestPass123!", role="admin")
+        for user in (None, self.worker, admin_user):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                self.assertNotContains(self.client.get(reverse("home")), 'id="requests-alert"')
+
+    def test_it_counts_only_requests_still_waiting_for_this_volunteer(self):
+        self.client.force_login(self.volunteers["Gulshan"])
+        self.assertEqual(self.client.get(REQUESTS_DATA_URL).json()["waiting"], 1)
+        self.accept("Edhi Point")
+        self.client.force_login(self.volunteers["Gulshan"])
+        self.assertEqual(self.client.get(REQUESTS_DATA_URL).json()["waiting"], 0)

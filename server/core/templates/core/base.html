@@ -64,6 +64,7 @@
 
         <main id="main" class="sc-main">
             <div class="{% block page_class %}sc-page{% endblock %}">
+                {% if user.role == "volunteer" %}{% include "incidents/partials/requests_alert.html" %}{% endif %}
                 {% include "core/partials/messages.html" %}
                 {% block content %}{% endblock %}
             </div>
