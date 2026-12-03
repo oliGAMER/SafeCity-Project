@@ -1,0 +1,12 @@
+{# A list of the reporter's own reports, each linking to its live status page. Needs `reports`. #}
+<ul class="sc-action-list">
+    {% for report in reports %}
+    <li>
+        <a class="sc-action" href="{% url 'incidents:report_received' report.public_id %}">
+            <i class="bi {% if report.status == 'resolved' %}bi-check-circle{% elif report.status == 'accepted' %}bi-truck{% else %}bi-hourglass-split{% endif %}" aria-hidden="true"></i>
+            <div><strong>Report #{{ report.pk }}: {{ report.get_status_display }}</strong><span>{{ report.progress_label }} Sent {{ report.created_at|date:"j M, g:i a" }}</span></div>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+    </li>
+    {% endfor %}
+</ul>

@@ -74,6 +74,17 @@ class IncidentReport(models.Model):
         return f"Report #{self.pk}"
 
     @property
+    def progress_label(self):
+        """Where the report stands, in one line for the reporter's lists (My reports, Home)."""
+        if self.status == self.Status.ACCEPTED and self.accepted_center_id:
+            return f"Help is coming: {self.accepted_center.name} accepted it."
+        if self.status == self.Status.RESOLVED:
+            return f"Resolved: {self.get_outcome_display() or 'closed by the center'}."
+        if self.status == self.Status.ARCHIVED:
+            return "Closed."
+        return "Waiting for a center to accept."
+
+    @property
     def response_time_label(self):
         """The response time for people to read, e.g. "18 min" ("" before the report is resolved)."""
         if self.response_time is None:
