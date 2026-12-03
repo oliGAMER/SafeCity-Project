@@ -1,0 +1,27 @@
+{% extends "core/base.html" %}
+
+{% block title %}My reports{% endblock %}
+{# A reporter's way back to the status page after leaving it. #}
+
+{% block content %}
+<div class="sc-page-narrow">
+    <div class="sc-page-header">
+        <div>
+            <h1>My reports</h1>
+            <p>Emergencies you reported, newest first. Open one to see its live status.</p>
+        </div>
+    </div>
+
+    {% if reports %}
+        {% include "incidents/partials/report_links.html" %}
+    {% else %}
+        <div class="sc-panel">
+            <div class="sc-empty">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <h2>No reports yet</h2>
+                <p>Reports you send from "Report an emergency" show up here, with their status.</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
