@@ -106,8 +106,8 @@ sequenceDiagram
     S-->>B: Status page with a private link (checks every 10 s)
     V->>S: Emergency requests page (checks every 10 s)
     V->>S: Accept: send a team, or receive the person
-    S->>DB: Lock the report; first acceptance wins; other pings marked taken
-    S-->>B: "Help is coming: <center> accepted your report"
+    S->>DB: Lock the report, first acceptance wins, other pings marked taken
+    S-->>B: "Help is coming: [center] accepted your report"
     V->>S: Resolve with an outcome
     S->>DB: Save outcome and response time
 ```
