@@ -44,4 +44,4 @@ Counts are from the GitHub API and the Git history on 2 Dec 2026, and from the T
 
 - [x] Ahmad: row and evidence correct
 - [ ] Omar: row and evidence correct. Also list anything not in GitHub or Trello, for example the architecture diagram and the smoke tests from 2 Dec.
-- [ ] Junaid: row and evidence correct. Also list anything not in GitHub or Trello.
+- [x] Junaid: row and evidence correct. Also list anything not in GitHub or Trello.
