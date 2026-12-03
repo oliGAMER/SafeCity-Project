@@ -134,6 +134,12 @@
     <div id="heat-alert" class="sc-page-narrow mb-3" hidden
          data-check-url="{% url 'risk_zones:worker_alert' %}" data-csrf="{{ csrf_token }}"
          data-help-url="{% url 'incidents:report_emergency' %}"></div>
+    {% if open_reports %}
+    <section class="sc-page-narrow mb-4" aria-labelledby="open-reports-title">
+        <h2 class="sc-section-title mt-0" id="open-reports-title">Your open {{ open_reports|length|pluralize:"report,reports" }}</h2>
+        {% include "incidents/partials/report_links.html" with reports=open_reports %}
+    </section>
+    {% endif %}
     <ul class="sc-action-list sc-page-narrow">
         <li>
             <a class="sc-action" href="{% url 'cooling_points:nearby_cooling_centers' %}">
@@ -146,6 +152,13 @@
             <a class="sc-action" href="{% url 'risk_zones:heat_map' %}">
                 <i class="bi bi-thermometer-sun" aria-hidden="true"></i>
                 <div><strong>Heat risk map</strong><span>See how dangerous the heat is in each part of the city.</span></div>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        <li>
+            <a class="sc-action" href="{% url 'incidents:my_reports' %}">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <div><strong>My reports</strong><span>See the status of emergencies you reported.</span></div>
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </li>
@@ -164,6 +177,12 @@
             </div>
         </div>
         <p class="sc-lede">SafeCity helps outdoor workers find nearby cooling centers, and lets volunteers keep those centers up to date.</p>
+        {% if browser_reports %}
+        <section class="mt-4" aria-labelledby="sent-reports-title">
+            <h2 class="sc-section-title mt-0" id="sent-reports-title">Reports you sent from this browser</h2>
+            {% include "incidents/partials/report_links.html" with reports=browser_reports %}
+        </section>
+        {% endif %}
         <div class="d-grid gap-2 d-sm-flex mt-4 mb-5">
             <a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}">Create an account</a>
             <a class="btn btn-outline-dark btn-lg" href="{% url 'accounts:login' %}">Log in</a>

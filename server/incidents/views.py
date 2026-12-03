@@ -1,6 +1,7 @@
 import logging
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import JsonResponse
@@ -13,6 +14,7 @@ from core.decorators import role_required
 from .dispatch import route_incident
 from .forms import IncidentReportForm
 from .models import DispatchPing, IncidentReport, zone_for_point
+from .my_reports import remember, reports_by
 from .responses import NotResolvable, PingNotWaiting, accept_ping, decline_ping, resolve_incident
 from .spam import give_back_slot, take_report_slot
 from . import translations
@@ -57,6 +59,9 @@ def report_emergency(request):
                     route_incident(report)
             except Exception:
                 logger.exception("Routing failed for incident report %s", report.pk)
+            if anonymous:
+                # No account to list it under, so this browser keeps a link back (Home page).
+                remember(request, report)
             return redirect("incidents:report_received", public_id=report.public_id)
         if anonymous:
             give_back_slot(request)  # Mistakes on the form don't use up the limit.
@@ -81,6 +86,15 @@ def report_received(request, public_id):
         "waiting": any(ping.response == DispatchPing.Response.PENDING for ping in pings),
         "state": report_state(report),
     })
+
+
+MY_REPORTS_SHOWN = 50  # a worker sends a handful at most; this only caps a runaway list
+
+
+@login_required
+def my_reports(request):
+    """The signed-in user's reports, newest first, each linking to its live status page."""
+    return render(request, "incidents/my_reports.html", {"reports": reports_by(request.user)[:MY_REPORTS_SHOWN]})
 
 
 @require_POST

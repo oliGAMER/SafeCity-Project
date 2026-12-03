@@ -25,6 +25,8 @@
         {% if user.is_staff %}
             {% nav_link "admin:index" "Django admin" "sliders" %}
         {% endif %}
+    {% elif user.role == "worker" %}
+        {% nav_link "incidents:my_reports" "My reports" "file-earmark-text" %}
     {% endif %}
 
     {% nav_link "accounts:profile" "Profile" "person-circle" %}
