@@ -335,6 +335,12 @@ table,
   --bs-alert-border-color: var(--sc-line-strong);
 }
 
+/* The volunteers' new-request bar uses d-flex, whose display: flex !important
+   beats the hidden attribute (TC-4.5-05). Keep it hidden while hidden is set. */
+#requests-alert[hidden] {
+  display: none !important;
+}
+
 /* ---------- App shell ---------- */
 
 .sc-topbar {

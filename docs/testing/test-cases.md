@@ -336,7 +336,7 @@ Tests in `incidents/test_urdu.py`. Text in `incidents/translations.py`. Scope: R
 | Bug | Found by | Effect | Next step |
 |---|---|---|---|
 | The red "(running low)" label on Nearby centers is below the contrast minimum (4.33:1 light, 4.36:1 dark; needs 4.5:1) | TC-THEME-05 | Slightly hard to read for people with low vision | Fixed on 2 Dec: red text now uses the site's own red (`--sc-danger`), and TC-THEME-05 passes |
-| The volunteers' red new-request bar shows empty on the Emergency requests page, and for about a second on other pages after loading | TC-4.5-05 | An empty red bar with only a bell and "Open requests" | Its `d-flex` class overrides the `hidden` attribute; hide it when `hidden` is set |
+| The volunteers' red new-request bar shows empty on the Emergency requests page, and for about a second on other pages after loading | TC-4.5-05 | An empty red bar with only a bell and "Open requests" | Fixed on 3 Dec: a CSS rule keeps the bar hidden while its `hidden` attribute is set, which `d-flex` used to override |
 | Two centers pressing Accept at the same instant: the second gets a server error locally | TC-4.3-10 | Local SQLite only ("database is locked"); the right center still wins | Passed on the live MySQL database on 2 Dec (TC-4.3-10): SQLite only |
 
 ## Deployment smoke tests (live site)
